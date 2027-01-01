@@ -192,7 +192,7 @@ function fmtWan(n) {
 }
 function shortDay(d) { return d ? String(d).slice(5) : "—"; }
 function bjTodayStr() {
-  return new Date(Date.now() + (8 * 60 + new Date().getTimezoneOffset()) * 60000).toISOString().slice(0, 10);
+  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
 function renderTabs() {
@@ -216,12 +216,15 @@ function render() {
   let ms = v.monthly_summary || [];
   if (!Array.isArray(ms)) ms = Object.keys(ms).map(k => Object.assign({month: k}, ms[k]));
   ms.sort((a, b) => String(b.month).localeCompare(String(a.month)));
-  const prevM = ms.find(m => String(m.month) < String(v.cur_month)) || null;
+
   const isToday = v.latest_day === bjTodayStr();
 
   const dk = v.day_kpi || {};
   const mk = v.month_kpi || {};
   const pk = v.prev_day_kpi || {};
+  const curCal = v.cal_cur_month || bjTodayStr().slice(0, 7);
+  const prevM = ms.find(m => String(m.month) < String(curCal)) || null;
+  const calMk = v.cal_month_kpi || (String(v.cur_month) === String(curCal) ? mk : {sales: 0, profit: 0, orders: 0, stores: 0, margin: 0});
 
   document.getElementById("hero-grid").innerHTML = `
     <div class="hero primary">
@@ -235,9 +238,9 @@ function render() {
       <div class="hero-sub">${pk.orders || 0} 单 · ${pk.stores || 0} 家店 · 毛利 ¥${fmt(pk.profit)}</div>
     </div>
     <div class="hero month">
-      <div class="hero-tag"><span>${String(v.cur_month).slice(5)} 月累计</span><span class="tag-pill" style="background:#e0edff;color:#1d4ed8">当前归期月</span></div>
-      <div class="hero-val" style="color:#1d4ed8">¥${fmt(mk.sales)}</div>
-      <div class="hero-sub">${mk.orders || 0} 单 · 毛利 ¥${fmt(mk.profit)} · 毛利率 ${fmt(mk.margin,1)}%</div>
+      <div class="hero-tag"><span>${String(curCal).slice(5)} 月累计（本月）</span><span class="tag-pill" style="background:#e0edff;color:#1d4ed8">自然月</span></div>
+      <div class="hero-val" style="color:#1d4ed8">¥${fmt(calMk.sales)}</div>
+      <div class="hero-sub">${calMk.orders || 0} 单 · 毛利 ¥${fmt(calMk.profit)}${calMk.orders ? " · 毛利率 " + fmt(calMk.margin,1) + "%" : "（本月暂未出库）"}</div>
     </div>
     <div class="hero prev-month">
       <div class="hero-tag"><span>${prevM ? String(prevM.month).slice(5) + " 月全月收官" : "上月全月收官"}</span><span class="tag-pill">总盘留存</span></div>
@@ -246,7 +249,8 @@ function render() {
     </div>
   `;
 
-  document.getElementById("mon-kpi-title").textContent = `${String(v.cur_month).slice(5)} 月累计核心指标（${v.label}）`;
+  const dispM = v.display_month || v.cur_month;
+  document.getElementById("mon-kpi-title").textContent = `${String(dispM).slice(5)} 月累计核心指标（${v.label}）${String(dispM) !== String(curCal) ? "（本月暂未出库，展示最近有单月）" : ""}`;
   const avgDay = v.daily && v.daily.length ? mk.sales / v.daily.length : 0;
   const avgOrd = mk.orders ? mk.sales / mk.orders : 0;
   const kpis = [
