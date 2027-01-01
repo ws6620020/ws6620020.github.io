@@ -62,7 +62,6 @@ _DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def fetch_pool():
-    # 拉近 110 天（覆盖整个季度），order_sync 按主键 item_id 已跨机去重合并
     since = (dt.date.today() - dt.timedelta(days=110)).isoformat()
     rows = []
     offset = 0
@@ -122,7 +121,6 @@ def prepare_frame(rows):
     frame["_sid"] = frame["spu_id"].fillna("").astype(str).str.strip()
     frame["category_first"] = frame["spu_name"].map(guess_cat).fillna("未分类").astype(str)
 
-    # 严格复刻 app.py _only_shipped
     per_order = frame.assign(
         _priced=frame["change_amt"].fillna(0).abs() > 0.004,
         _sent=frame["delivered"].fillna(0).astype(int) == 1,
@@ -139,7 +137,6 @@ def prepare_frame(rows):
     keep = (~cancelled | per_order["_priced"]) & ~(waiting & untouched) & ~undelivered
     frame = frame[frame["order_id"].isin(keep.index[keep])].copy()
 
-    # 配送日口径（apply_basis）+ 月末回拽（apply_month_end_back）
     frame["order_date"] = pd.to_datetime(frame["delivery_date"], errors="coerce").fillna(frame["order_date_raw"])
     placed = pd.to_datetime(frame["order_date_raw"]).dt.normalize()
     delivered = pd.to_datetime(frame["order_date"]).dt.normalize()
@@ -189,11 +186,17 @@ def load_baseline(vkey):
     return []
 
 
-def build_view(f, label, pool_latest_day, vkey="all"):
+def build_view(f, label, pool_latest_day, vkey="all", cal_cur_month=""):
+    if not cal_cur_month:
+        cal_cur_month = get_cal_cur_month()
     days_sorted = sorted(f["attr_date"].dropna().unique().tolist(), reverse=True)
     latest_day = days_sorted[0] if days_sorted else pool_latest_day
-    cur_month = latest_day[:7]
+    latest_natural_month = latest_day[:7]
     d_df = f[f["attr_date"] == latest_day]
+    cal_df = f[f["attr_month"] == cal_cur_month]
+    cal_month_kpi = kpi_of(cal_df)
+    display_month = cal_cur_month if cal_month_kpi["sales"] > 0.004 else latest_natural_month
+    cur_month = display_month
     m_df = f[f["attr_month"] == cur_month]
 
     prev_days = [d for d in days_sorted if d < latest_day]
@@ -252,7 +255,6 @@ def build_view(f, label, pool_latest_day, vkey="all"):
     cat_rank.sort(key=lambda x: -x["sales"])
     cat_rank = cat_rank[:10]
 
-    # 当前月用共享池实时计算；已完结月份（< cur_month）优先用本机精确收官基准
     cur_month_calc = []
     month_map = {m: g for m, g in f.groupby("attr_month")}
     for mm in sorted(month_map.keys(), reverse=True):
@@ -268,15 +270,14 @@ def build_view(f, label, pool_latest_day, vkey="all"):
     live_map = {m["month"]: m for m in cur_month_calc}
     bl_map = {m["month"]: m for m in load_baseline(vkey)}
     merged_months = {}
-    if cur_month in live_map:
-        merged_months[cur_month] = live_map[cur_month]
+    merged_months[cal_cur_month] = live_map.get(cal_cur_month) or dict({"month": cal_cur_month}, **cal_month_kpi, **{"active_days": int(cal_df["attr_date"].nunique()) if not cal_df.empty else 0, "by_region": []})
     for mm, val in bl_map.items():
-        if mm < cur_month:
+        if mm < cal_cur_month:
             merged_months[mm] = val
     for mm, val in live_map.items():
-        if mm < cur_month and mm not in merged_months:
+        if mm < cal_cur_month and mm not in merged_months:
             merged_months[mm] = val
-    monthly_summary = [merged_months[k] for k in sorted(merged_months.keys(), reverse=True)[:4]]
+    monthly_summary = [merged_months[k] for k in sorted(merged_months.keys(), reverse=True)[:5]]
 
     prev_regs = []
     for r, rg in p_df.groupby("region_short"):
@@ -288,8 +289,11 @@ def build_view(f, label, pool_latest_day, vkey="all"):
         "label": label,
         "latest_day": latest_day,
         "cur_month": cur_month,
+        "display_month": display_month,
+        "cal_cur_month": cal_cur_month,
         "day_kpi": kpi_of(d_df),
         "month_kpi": kpi_of(m_df),
+        "cal_month_kpi": cal_month_kpi,
         "prev_day": prev_day,
         "prev_day_kpi": kpi_of(p_df),
         "prev_day_regions": prev_regs,
@@ -305,6 +309,10 @@ def build_view(f, label, pool_latest_day, vkey="all"):
     }
 
 
+def get_cal_cur_month():
+    return (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=8)).strftime("%Y-%m")
+
+
 def main():
     t0 = time.time()
     rows = fetch_pool()
@@ -313,7 +321,7 @@ def main():
 
     views = {}
     for vk, vlabel, pred in VIEWS:
-        views[vk] = build_view(pred(f), vlabel, pool_latest_day, vk)
+        views[vk] = build_view(pred(f), vlabel, pool_latest_day, vk, get_cal_cur_month())
 
     all_v = views["all"]
     now_bj = (dt.datetime.utcnow() + dt.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
