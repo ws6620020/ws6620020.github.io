@@ -1,0 +1,33 @@
+name: One-Shot Fix Index Head Sub
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/fix-index-once.yml'
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply verified one-line fix and remove self
+        run: |
+          python3 - <<'EOF'
+          from pathlib import Path
+          p = Path('index.html')
+          s = p.read_text(encoding='utf-8')
+          old = '    `\u6570\u636e\u66f4\u65b0\uff1a${DATA.generated_at || "\u2014"} \uff5c \u5f53\u524d\u89c6\u89d2\uff1a${v.label} \uff5c \u5171\u4eab\u660e\u7ec6 ${Number(DATA.poolItems||0)}`.replace("poolItems", "pool_items");'
+          new = '    `\u6570\u636e\u66f4\u65b0\uff1a${DATA.generated_at || "\u2014"} \uff5c \u5f53\u524d\u89c6\u89d2\uff1a${v.label} \uff5c \u5171\u4eab\u660e\u7ec6 ${Number(DATA.pool_items||0).toLocaleString()} \u6761`;'
+          assert s.count(old) == 1, 'target line not found exactly once'
+          s = s.replace(old, new, 1)
+          assert 'poolItems' not in s and 'msCal' in s and 'cal_month_kpi' in s
+          p.write_text(s, encoding='utf-8')
+          print('FIXED index.html OK, chars=', len(s))
+          EOF
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          rm -f .github/workflows/fix-index-once.yml
+          git add index.html .github/workflows/fix-index-once.yml
+          git commit -m 'fix(dashboard): correct pool_items display in subtitle and cleanup one-shot workflow'
+          git push origin HEAD:main
