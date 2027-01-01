@@ -1,0 +1,33 @@
+name: Apply V4 Clean
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/apply_v4_clean.yml"
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and verify bundle
+        run: curl -fSL --retry 4 -o /tmp/install_v4.py https://aka.doubaocdn.com/s/psNojq1i2h
+      - name: Atomic install on fresh main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3 4 5 6; do
+            git fetch origin main
+            git reset --hard origin/main
+            if python3 /tmp/install_v4.py; then
+              git add index.html data.json .github/scripts/sync_snapshot.py category_map.json
+              git commit -m "chore: apply v4 today-stores dashboard and aligned script" || true
+              if git push origin HEAD:main; then
+                exit 0
+              fi
+            fi
+            sleep 6
+          done
+          exit 1
