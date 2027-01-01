@@ -1,30 +1,57 @@
-name: sync-dedicated-dashboard
+name: Sync Multi-PC Dashboard
+
 on:
+  workflow_dispatch:
   schedule:
     - cron: "*/5 * * * *"
-  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/scripts/**"
+      - ".github/workflows/**"
+      - "index.html"
+      - "monthly_baseline.json"
+
 permissions:
   contents: write
+
 concurrency:
-  group: sync-dedicated-dashboard
-  cancel-in-progress: false
+  group: multi-pc-dashboard-sync
+  cancel-in-progress: true
+
 jobs:
-  sync:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Sync only marked snapshot
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pandas
+        run: pip install pandas
+
+      - name: Build merged snapshot from shared pool
+        env:
+          WB_SUPABASE_ENDPOINT: "https://fresh-dashboard-41827.app.workbuddy.host"
+          WB_PUBLISHABLE_KEY: "wbpk_JrJy7N9DF8dHwuBuDxXsM2_Id1hkLh7YQZz3Is6O1u72hH8e2A6Xu5s"
         run: python3 .github/scripts/sync_snapshot.py
-      - name: Commit if changed
+
+      - name: Commit and push updated data
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          if ! git diff --quiet -- data.json meta.json; then
-            git add data.json meta.json
-            git commit -m "chore(data): update dedicated dashboard snapshot [skip ci]"
-            git push
+          git add data.json meta.json
+          if git diff --cached --quiet; then
+            echo "No data changes."
           else
-            echo "No data change, skip commit."
+            git commit -m "chore(data): sync multi-pc merged dashboard snapshot"
+            git push origin HEAD:main
           fi
