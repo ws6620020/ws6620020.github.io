@@ -211,7 +211,7 @@ function render() {
   document.getElementById("content").style.display = "block";
   document.getElementById("live-txt").textContent = "三台合并 · 实时池";
   document.getElementById("head-sub").textContent =
-    `数据更新：${DATA.generated_at || "—"} ｜ 当前视角：${v.label} ｜ 共享明细 ${Number(DATA.poolItems||0)}`.replace("poolItems", "pool_items");
+    `数据更新：${DATA.generated_at || "—"} ｜ 当前视角：${v.label} ｜ 共享明细 ${Number(DATA.pool_items||0).toLocaleString()} 条`;
 
   let ms = v.monthly_summary || [];
   if (!Array.isArray(ms)) ms = Object.keys(ms).map(k => Object.assign({month: k}, ms[k]));
