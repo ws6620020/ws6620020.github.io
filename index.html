@@ -2,427 +2,774 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
-<title>生鲜经营 · 三台电脑合并看板</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#15803D">
+<title>远店生鲜 · 经营看板</title>
 <style>
-  :root {
-    --bg: #f3f8f5;
-    --card: #ffffff;
-    --green: #1b7f4d;
-    --green-dark: #13633b;
-    --green-soft: #e8f5ee;
-    --gold: #b45309;
-    --gold-bg: #fffbeb;
-    --gold-border: #fcd34d;
-    --text: #1e293b;
-    --muted: #64748b;
-    --line: #e6efe9;
-    --shadow: 0 4px 18px rgba(27, 127, 77, 0.07);
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  :root{
+    --green:#15803D;--green-d:#14532D;--green-b:#166534;--ink:#13291E;--ink2:#4B6356;--ink3:#7E9286;
+    --line:rgba(21,128,61,.10);--card:#FFFFFF;--shadow:0 8px 28px rgba(20,60,35,.055);--shadow-h:0 12px 32px rgba(20,60,35,.09);
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-  body {
-    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
-    background: var(--bg); color: var(--text); line-height: 1.5; padding: 14px 12px 36px;
+  html{scroll-behavior:smooth}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei","Segoe UI",sans-serif;
+    color:var(--ink);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased;
+    background:radial-gradient(1100px 460px at 50% -120px,#DDF2E4 0%,rgba(232,245,236,.55) 48%,#F3F8F5 100%);
+    min-height:100vh;
   }
-  .wrap { max-width: 960px; margin: 0 auto; }
-  header {
-    background: linear-gradient(135deg, #1b7f4d 0%, #259d62 100%);
-    color: #fff; border-radius: 18px; padding: 18px 18px 16px; box-shadow: var(--shadow);
-    margin-bottom: 12px;
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+  .wrap{max-width:1140px;margin:0 auto;padding:22px 20px 52px}
+
+  /* 顶部品牌栏 */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+  .brand{display:flex;align-items:center;gap:13px}
+  .logo{width:46px;height:46px;border-radius:14px;background:linear-gradient(135deg,#16A34A,#15803D 60%,#14532D);display:flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(21,128,61,.26);flex-shrink:0}
+  .logo svg{width:26px;height:26px}
+  .brand h1{font-size:22px;font-weight:800;letter-spacing:.4px;color:#102A1B;line-height:1.25}
+  .brand .sub{font-size:12.5px;color:var(--ink2);margin-top:3px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .brand .sub i{width:3px;height:3px;border-radius:50%;background:#9AB3A4;display:inline-block}
+  .top-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .live-pill{display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.9);border:1px solid #D7EBDD;padding:8px 13px;border-radius:999px;font-size:12.5px;color:#166534;font-weight:600}
+  .dot{width:7px;height:7px;border-radius:50%;background:#16A34A;box-shadow:0 0 0 4px rgba(22,163,74,.14);animation:pulse 2.2s infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(22,163,74,.16)}50%{box-shadow:0 0 0 6px rgba(22,163,74,.05)}}
+  .live-pill.loading .dot{background:#F59E0B;box-shadow:none}
+  .btn-refresh{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:999px;border:1px solid #CFE8D6;background:#fff;color:#15803D;font-weight:600;font-size:12.5px;cursor:pointer;transition:.2s}
+  .btn-refresh:hover{background:#ECFDF3;box-shadow:0 4px 12px rgba(21,128,61,.12)}
+  .btn-refresh svg{width:14px;height:14px;transition:transform .5s}
+  .btn-refresh.spin svg{transform:rotate(360deg)}
+
+  /* 视角胶囊 */
+  .view-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .pills{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{border:1px solid #DFECE3;background:rgba(255,255,255,.92);color:#586D61;padding:9px 19px;border-radius:999px;font-size:13.5px;font-weight:600;cursor:pointer;transition:all .2s ease;box-shadow:0 2px 6px rgba(20,60,35,.03)}
+  .pill:hover{background:#F0FAF3;border-color:#B7E0C3;color:#15803D}
+  .pill.active{background:linear-gradient(135deg,#16A34A,#15803D);color:#fff;border-color:#15803D;box-shadow:0 6px 16px rgba(21,128,61,.25)}
+  .src-note{font-size:12px;color:var(--ink3)}
+
+  /* 保留核心块：四张对比卡 */
+  .quad{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+  .qcard{border-radius:18px;padding:19px 22px 18px;position:relative;transition:transform .18s ease,box-shadow .18s ease;min-height:132px;display:flex;flex-direction:column;justify-content:space-between}
+  .qcard:hover{transform:translateY(-2px)}
+  .qc-live{background:linear-gradient(135deg,#E7F6EC 0%,#F3FBF5 100%);border:1px solid #C7ECD1;box-shadow:0 6px 18px rgba(22,163,74,.05)}
+  .qc-prev{background:#FFFFFF;border:1px solid #E4EDE7;box-shadow:var(--shadow)}
+  .qc-mon{background:linear-gradient(135deg,#ECF2FF 0%,#F6F9FF 100%);border:1px solid #D4E1FF;box-shadow:0 6px 18px rgba(59,130,246,.05)}
+  .qc-pm{background:linear-gradient(135deg,#FEF3C7 0%,#FDE68A 58%,#FEF9E7 100%);border:1px solid #F2D06B;box-shadow:0 8px 22px rgba(217,119,6,.10)}
+  .qc-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .qc-title{font-size:13.5px;font-weight:600;color:#41574A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tag{font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:999px;flex-shrink:0;white-space:nowrap}
+  .tag-live{background:#D6F5DF;color:#15803D}
+  .tag-done{background:#F1F4F2;color:#55685D}
+  .tag-mon{background:#DCE8FF;color:#1D4ED8}
+  .tag-pm{background:#FDE047;color:#854D0E}
+  .qc-val{font-size:32px;font-weight:800;letter-spacing:-.6px;margin-top:8px;line-height:1.15;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .qc-live .qc-val{color:#14532D}
+  .qc-prev .qc-val{color:#12261B}
+  .qc-mon .qc-val{color:#1D4ED8}
+  .qc-pm .qc-val{color:#B45309}
+  .qc-sub{font-size:12.5px;color:#53695C;margin-top:7px;font-variant-numeric:tabular-nums}
+  .qc-pm .qc-sub{color:#7C5A1E}
+
+  /* 保留核心块：8 指标网格 */
+  .metric-panel{background:#fff;border-radius:20px;padding:22px 26px;margin-top:14px;box-shadow:var(--shadow);border:1px solid rgba(21,128,61,.07)}
+  .mp-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:20px}
+  .mp-title{font-size:16px;font-weight:700;color:var(--ink)}
+  .mp-note{font-size:12px;color:var(--ink3)}
+  .mp-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:22px 18px}
+  .mi-label{font-size:12.5px;color:#6B7F73;margin-bottom:6px}
+  .mi-val{font-size:21px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.3px;white-space:nowrap}
+  .mi-val.accent{color:#15803D}
+
+  /* 下方通用面板 */
+  .grid{display:grid;gap:16px;margin-top:16px}
+  .g-main{grid-template-columns:1.55fr 1fr}
+  .g-half{grid-template-columns:1fr 1fr}
+  .panel{background:#fff;border-radius:20px;padding:20px 22px;box-shadow:var(--shadow);border:1px solid rgba(21,128,61,.07);transition:box-shadow .2s}
+  .panel:hover{box-shadow:var(--shadow-h)}
+  .p-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+  .p-title{font-size:15.5px;font-weight:700;display:flex;align-items:center;gap:8px}
+  .p-title .bar-ico{width:4px;height:16px;border-radius:4px;background:linear-gradient(180deg,#22C55E,#15803D);display:inline-block}
+  .p-sub{font-size:12px;color:var(--ink3);font-weight:400}
+  .tabs{display:flex;background:#F1F6F3;border-radius:999px;padding:3px;gap:2px}
+  .tab{border:none;background:transparent;color:#64786C;font-size:12px;font-weight:600;padding:5px 11px;border-radius:999px;cursor:pointer;transition:.15s}
+  .tab.active{background:#fff;color:#15803D;box-shadow:0 2px 6px rgba(20,60,35,.1)}
+
+  /* 趋势图 */
+  .chart-wrap{width:100%;position:relative}
+  #trendSvg{width:100%;height:250px;display:block;overflow:visible}
+  .tooltip{position:absolute;pointer-events:none;background:rgba(16,42,27,.93);color:#fff;padding:9px 12px;border-radius:10px;font-size:12px;line-height:1.65;box-shadow:0 8px 20px rgba(0,0,0,.18);opacity:0;transition:opacity .12s;white-space:nowrap;z-index:10}
+  .tooltip b{color:#86EFAC}
+
+  /* 大区占比 */
+  .reg-list{display:flex;flex-direction:column;gap:12px;margin-top:6px}
+  .reg-item{padding:11px 13px;border-radius:12px;background:#F7FAF8;border:1px solid #EEF5F0}
+  .reg-row1{display:flex;justify-content:space-between;align-items:baseline;font-size:13px;margin-bottom:7px}
+  .reg-name{font-weight:700;color:var(--ink);display:flex;align-items:center;gap:7px}
+  .reg-dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+  .reg-sales{font-weight:700;font-size:14.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .reg-bar-bg{height:7px;background:#E6EFEA;border-radius:6px;overflow:hidden}
+  .reg-bar{height:100%;border-radius:6px;transition:width .5s ease}
+  .reg-meta{display:flex;justify-content:space-between;font-size:11.5px;color:var(--ink3);margin-top:5px}
+
+  /* 表格通用 */
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{text-align:left;font-weight:600;color:var(--ink3);font-size:12px;padding:10px 8px;border-bottom:1px solid #EDF3EE;white-space:nowrap}
+  td{padding:11px 8px;border-bottom:1px solid #F2F6F3;color:var(--ink);font-variant-numeric:tabular-nums}
+  tr:last-child td{border-bottom:none}
+  tbody tr:hover td{background:#F8FCF9}
+  .num-r{text-align:right}
+  .m-bar{display:block;height:4px;background:#DCFCE7;border-radius:4px;margin-top:4px;overflow:hidden}
+  .m-bar i{display:block;height:100%;background:linear-gradient(90deg,#4ADE80,#16A34A);border-radius:4px}
+  .link-btn{border:none;background:#F0F9F2;color:#15803D;font-weight:600;font-size:12.5px;padding:6px 13px;border-radius:999px;cursor:pointer}
+  .link-btn:hover{background:#DCFCE7}
+  .empty-tip{padding:26px 10px;text-align:center;color:var(--ink3);font-size:13px}
+
+  /* 门店排行 */
+  .rank-badge{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:8px;font-size:12px;font-weight:800;background:#F1F5F2;color:#64748B}
+  .rank-1{background:linear-gradient(135deg,#FEF08A,#F59E0B);color:#78350F}
+  .rank-2{background:linear-gradient(135deg,#F1F5F9,#CBD5E1);color:#334155}
+  .rank-3{background:linear-gradient(135deg,#FED7AA,#FB923C);color:#7C2D12}
+
+  /* 品类条 */
+  .cat-row{margin-bottom:13px}
+  .cat-row:last-child{margin-bottom:0}
+  .cat-head{display:flex;justify-content:space-between;font-size:12.5px;margin-bottom:5px}
+  .cat-head .cn{font-weight:600;color:#33483C}
+  .cat-head .cv{color:var(--ink2);font-variant-numeric:tabular-nums}
+  .cat-head .cv b{color:var(--ink)}
+  .cat-track{height:9px;background:#F0F5F1;border-radius:6px;overflow:hidden}
+  .cat-fill{height:100%;border-radius:6px;transition:width .5s ease}
+
+  /* 各店明细折叠 */
+  details.acc{background:#fff;border-radius:20px;border:1px solid rgba(21,128,61,.07);box-shadow:var(--shadow);overflow:hidden}
+  details.acc summary{list-style:none;cursor:pointer;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;user-select:none}
+  details.acc summary::-webkit-details-marker{display:none}
+  .acc-arrow{width:20px;height:20px;color:var(--ink3);transition:transform .2s}
+  details.acc[open] .acc-arrow{transform:rotate(180deg)}
+  .acc-body{padding:0 22px 22px}
+  .grp-title{font-size:13.5px;font-weight:700;color:#15803D;margin:14px 0 8px;display:flex;align-items:center;justify-content:space-between;background:#F0F9F2;padding:8px 12px;border-radius:10px}
+  .footer{text-align:center;color:var(--ink3);font-size:12px;margin-top:28px;line-height:1.8}
+
+  @media (max-width:900px){
+    .g-main,.g-half{grid-template-columns:1fr}
   }
-  .title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-  h1 { font-size: 19px; font-weight: 700; letter-spacing: 0.5px; }
-  .live-badge {
-    display: inline-flex; align-items: center; gap: 6px; font-size: 12px;
-    background: rgba(255,255,255,0.2); padding: 4px 10px; border-radius: 999px;
-  }
-  .dot { width: 7px; height: 7px; background: #86efac; border-radius: 50%; box-shadow: 0 0 0 3px rgba(134,239,172,0.25); }
-  .sub { margin-top: 8px; font-size: 12.5px; opacity: 0.92; }
-
-  .tabs {
-    display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 10px; margin-bottom: 4px;
-    scrollbar-width: none; -webkit-overflow-scrolling: touch;
-  }
-  .tabs::-webkit-scrollbar { display: none; }
-  .tab {
-    flex: 0 0 auto; padding: 8px 15px; border-radius: 999px; font-size: 13.5px; font-weight: 600;
-    background: #fff; color: var(--muted); border: 1px solid var(--line); cursor: pointer;
-    transition: all .15s;
-  }
-  .tab.active { background: var(--green); color: #fff; border-color: var(--green); box-shadow: 0 3px 10px rgba(27,127,77,0.22); }
-
-  .hero-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; margin-bottom: 12px; }
-  @media (max-width: 520px) { .hero-grid { grid-template-columns: 1fr; } }
-  .hero {
-    background: var(--card); border-radius: 16px; padding: 15px 16px; box-shadow: var(--shadow);
-    border: 1px solid rgba(255,255,255,0.8); position: relative; overflow: hidden;
-  }
-  .hero.primary { background: linear-gradient(145deg, #ffffff 0%, #ecf9f1 100%); border: 1px solid #cdeedd; }
-  .hero.month { background: linear-gradient(145deg, #ffffff 0%, #f0f7ff 100%); border: 1px solid #d6e8ff; }
-  .hero.prev-month { background: linear-gradient(145deg, #fffbeb 0%, #fef3c7 100%); border: 1.5px solid var(--gold-border); }
-  .hero-tag { font-size: 12px; font-weight: 600; color: var(--muted); display: flex; justify-content: space-between; align-items: center; gap: 6px; }
-  .tag-pill { font-size: 10.5px; padding: 2px 7px; border-radius: 6px; background: var(--green-soft); color: var(--green); font-weight: 600; white-space: nowrap; }
-  .hero.prev-month .tag-pill { background: #fde68a; color: #92400e; }
-  .hero-val { font-size: 26px; font-weight: 800; color: var(--green-dark); margin: 7px 0 5px; font-variant-numeric: tabular-nums; letter-spacing: -0.3px; }
-  .hero.prev-month .hero-val { color: #92400e; font-size: 27px; }
-  .hero-sub { font-size: 12px; color: #475569; }
-
-  .card { background: var(--card); border-radius: 16px; padding: 15px 16px; box-shadow: var(--shadow); margin-bottom: 12px; }
-  .card-title { font-size: 15px; font-weight: 700; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .card-title small { font-size: 12px; font-weight: 500; color: var(--muted); }
-
-  .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px 8px; }
-  @media (max-width: 640px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; } }
-  .kpi { background: #f8fbf9; border-radius: 12px; padding: 10px 10px; }
-  .kpi-l { font-size: 11.5px; color: var(--muted); margin-bottom: 3px; }
-  .kpi-v { font-size: 16px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
-
-  .chart-box { width: 100%; position: relative; }
-  .chart-box svg { width: 100%; height: 210px; display: block; overflow: visible; }
-  .tip {
-    position: absolute; pointer-events: none; background: rgba(15, 23, 42, 0.92); color: #fff;
-    padding: 7px 10px; border-radius: 8px; font-size: 12px; line-height: 1.45; display: none; z-index: 10;
-    white-space: nowrap; transform: translate(-50%, -110%);
+  @media (max-width:640px){
+    .wrap{padding:16px 13px 40px}
+    .brand h1{font-size:19px}
+    .logo{width:40px;height:40px;border-radius:12px}
+    .brand .sub{font-size:11.5px}
+    .pill{padding:8px 15px;font-size:13px}
+    .quad{gap:10px}
+    .qcard{padding:14px 13px;min-height:118px;border-radius:16px}
+    .qc-title{font-size:12px}
+    .tag{font-size:10px;padding:2px 7px}
+    .qc-val{font-size:23px;letter-spacing:-.5px}
+    .qc-sub{font-size:11px;line-height:1.45}
+    .metric-panel{padding:18px 16px;border-radius:16px}
+    .mp-title{font-size:14.5px}
+    .mp-grid{grid-template-columns:repeat(2,1fr);gap:16px 12px}
+    .mi-val{font-size:19px}
+    .panel{padding:16px 15px;border-radius:16px}
+    #trendSvg{height:210px}
+    .tbl-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+    th,td{padding:9px 6px;font-size:12px}
   }
 
-  .bar-row { margin-bottom: 10px; }
-  .bar-row:last-child { margin-bottom: 0; }
-  .bar-head { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
-  .bar-name { font-weight: 600; }
-  .bar-val { font-variant-numeric: tabular-nums; color: #334155; }
-  .bar-val span { color: var(--muted); font-size: 12px; margin-left: 6px; }
-  .bar-track { height: 7px; background: #eef4f0; border-radius: 999px; overflow: hidden; }
-  .bar-fill { height: 100%; background: linear-gradient(90deg, #34b378, #1b7f4d); border-radius: 999px; }
-
-  .mini-tabs { display: inline-flex; background: #f1f5f3; border-radius: 8px; padding: 2px; gap: 2px; flex-wrap: wrap; }
-  .mini-tab { border: none; background: transparent; font-size: 11.5px; padding: 4px 9px; border-radius: 6px; color: var(--muted); cursor: pointer; font-weight: 600; }
-  .mini-tab.active { background: #fff; color: var(--green); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
-
-  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  th { text-align: left; color: var(--muted); font-weight: 600; padding: 8px 6px; border-bottom: 1px solid var(--line); font-size: 11.5px; }
-  td { padding: 8px 6px; border-bottom: 1px solid #f3f7f4; font-variant-numeric: tabular-nums; }
-  tr:last-child td { border-bottom: none; }
-  th.r, td.r { text-align: right; }
-  .rank-no { display: inline-block; width: 20px; height: 20px; line-height: 20px; text-align: center; border-radius: 6px; background: #f1f5f3; color: #64748b; font-size: 11px; font-weight: 700; margin-right: 5px; }
-  .rank-no.top { background: var(--green-soft); color: var(--green); }
-  .region-chip { font-size: 10.5px; background: #f1f5f3; color: #475569; border-radius: 4px; padding: 1px 5px; margin-left: 4px; }
-  .footer { text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 14px; line-height: 1.7; }
-  .err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; border-radius: 12px; padding: 12px; margin-bottom: 12px; font-size: 13px; display: none; }
+  /* 防溢出与手机端精修 */
+  .quad > *, .mp-grid > *, .grid > *, .metric-panel, .panel, .qcard, details.acc, .tbl-scroll{min-width:0;max-width:100%}
+  .tbl-scroll{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  @media (max-width:640px){
+    body{overflow-x:hidden}
+    .wrap{width:100%;max-width:100vw;overflow-x:hidden;padding:14px 12px 36px}
+    .topbar{gap:10px;margin-bottom:14px}
+    .top-right{width:100%;justify-content:space-between;flex-wrap:nowrap}
+    .view-bar{width:100%;gap:6px;margin-bottom:12px}
+    .pills{width:100%;gap:6px}
+    .pill{padding:8px 13px;font-size:12.5px}
+    .src-note{font-size:11px}
+    .quad{gap:9px;width:100%}
+    .qcard{padding:13px 12px;min-height:126px;border-radius:15px;display:block;overflow:hidden}
+    .qc-top{display:block;position:relative;padding-right:56px;min-height:30px}
+    .qc-title{display:block;font-size:11.5px;line-height:1.38;white-space:normal;font-weight:600;word-break:keep-all;overflow-wrap:break-word}
+    .tag{position:absolute;right:0;top:0;font-size:10px;padding:2px 7px}
+    .qc-val{font-size:clamp(18px,5.3vw,25px);letter-spacing:-.5px;margin-top:9px;overflow:hidden;text-overflow:ellipsis}
+    .qc-sub{font-size:11px;line-height:1.5;margin-top:7px;color:#5A6F62;white-space:normal;word-break:break-word}
+    .qc-pm .qc-sub{color:#7C5A1E}
+    .metric-panel{padding:16px 14px;margin-top:11px}
+    .mp-head{margin-bottom:14px;gap:4px}
+    .mp-title{font-size:14px}
+    .mp-note{font-size:11px}
+    .mp-grid{grid-template-columns:repeat(2,1fr);gap:15px 12px}
+    .mi-label{font-size:12px;margin-bottom:4px}
+    .mi-val{font-size:18px}
+    .grid{gap:12px;margin-top:12px}
+    .panel{padding:15px 13px;border-radius:16px}
+    .p-head{gap:6px;margin-bottom:12px}
+    .p-title{font-size:14px;flex-wrap:wrap;gap:5px}
+    .p-sub{font-size:11px;word-break:break-word}
+    .tabs{flex-shrink:0}
+    .tab{padding:4px 9px;font-size:11.5px}
+    #trendSvg{height:205px}
+    th,td{padding:9px 5px;font-size:12px}
+    .grp-title{font-size:12.5px}
+  }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header>
-    <div class="title-row">
-      <h1>🥬 生鲜经营 · 三台电脑合并看板</h1>
-      <div class="live-badge"><span class="dot"></span><span id="live-txt">合并同步中</span></div>
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M20 4C11 4 5 8.5 5 15c0 2.2.8 3.9 2 5 1-4.5 4.8-8.8 9.5-11-3.5 2.9-6.6 6.6-8 11 .6.1 1.2.1 1.8.1 6.3 0 9.7-6.5 9.7-16.1Z" fill="#fff"/><path d="M6.5 19.5c1.5-2.5 3.5-4.6 6-6.4" stroke="#DCFCE7" stroke-width="1.4" stroke-linecap="round"/></svg>
+      </div>
+      <div>
+        <h1>远店生鲜 · 经营看板</h1>
+        <div class="sub">三台电脑协同 · 合并实时总盘 <i></i> 配送日口径（含月末回拽）</div>
+      </div>
     </div>
-    <div class="sub" id="head-sub">正在加载三台共享云端明细池数据…</div>
-  </header>
-
-  <div class="tabs" id="view-tabs"></div>
-  <div class="err" id="err-box"></div>
-
-  <div id="content" style="display:none">
-    <div class="hero-grid" id="hero-grid"></div>
-
-    <div class="card">
-      <div class="card-title"><span id="mon-kpi-title">本月核心指标</span><small>统计口径：配送日（含月末回拽）</small></div>
-      <div class="kpi-grid" id="kpi-grid"></div>
+    <div class="top-right">
+      <div class="live-pill" id="livePill"><span class="dot"></span><span id="liveText">数据更新于 加载中</span></div>
+      <button class="btn-refresh" id="btnRefresh" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16m0 0v5m0-5h5M3 12a9 9 0 0 1 15.5-6.2L21 8m0 0V3m0 5h-5"/></svg>
+        刷新
+      </button>
     </div>
+  </div>
 
-    <div class="card">
-      <div class="card-title"><span>近 30 天配送日趋势</span><small>点击/触摸节点看单日</small></div>
-      <div class="chart-box" id="trend-box"><svg id="trend-svg" viewBox="0 0 600 210"></svg><div class="tip" id="chart-tip"></div></div>
+  <div class="view-bar">
+    <div class="pills" id="pills">
+      <button type="button" class="pill active" data-view="all">全部大区</button>
+      <button type="button" class="pill" data-view="zb_wf">淄潍合计</button>
+      <button type="button" class="pill" data-view="zibo">淄博</button>
+      <button type="button" class="pill" data-view="weifang">潍坊</button>
+      <button type="button" class="pill" data-view="jinan">济南</button>
+      <button type="button" class="pill" data-view="qingdao">青岛</button>
     </div>
+    <div class="src-note">合并源：三台共享明细池</div>
+  </div>
 
-    <div class="card">
-      <div class="card-title">
-        <span>大区构成</span>
-        <div class="mini-tabs" id="reg-tabs">
-          <button class="mini-tab active" data-r="day">最新配送日</button>
-          <button class="mini-tab" data-r="month">本月累计</button>
+  <!-- 东哥确认保留的核心模块：四张对比卡 + 8 指标网格 -->
+  <div class="quad">
+    <div class="qcard qc-live">
+      <div class="qc-top"><span class="qc-title" id="qcTitle1">最新配送日已出库</span><span class="tag tag-live">持续出库中</span></div>
+      <div class="qc-val" id="qcVal1">—</div>
+      <div class="qc-sub" id="qcSub1">—</div>
+    </div>
+    <div class="qcard qc-prev">
+      <div class="qc-top"><span class="qc-title" id="qcTitle2">上一配送日完整收官</span><span class="tag tag-done">完整日</span></div>
+      <div class="qc-val" id="qcVal2">—</div>
+      <div class="qc-sub" id="qcSub2">—</div>
+    </div>
+    <div class="qcard qc-mon">
+      <div class="qc-top"><span class="qc-title" id="qcTitle3">本月累计</span><span class="tag tag-mon">自然月</span></div>
+      <div class="qc-val" id="qcVal3">—</div>
+      <div class="qc-sub" id="qcSub3">—</div>
+    </div>
+    <div class="qcard qc-pm">
+      <div class="qc-top"><span class="qc-title" id="qcTitle4">上月全月收官</span><span class="tag tag-pm">总盘留存</span></div>
+      <div class="qc-val" id="qcVal4">—</div>
+      <div class="qc-sub" id="qcSub4">—</div>
+    </div>
+  </div>
+
+  <div class="metric-panel">
+    <div class="mp-head">
+      <div class="mp-title" id="mpTitle">月累计核心指标</div>
+      <div class="mp-note">统计口径：配送日（含月末回拽）</div>
+    </div>
+    <div class="mp-grid">
+      <div class="mi"><div class="mi-label">累计销售额</div><div class="mi-val accent" id="mi1">—</div></div>
+      <div class="mi"><div class="mi-label">累计毛利</div><div class="mi-val" id="mi2">—</div></div>
+      <div class="mi"><div class="mi-label">毛利率</div><div class="mi-val" id="mi3">—</div></div>
+      <div class="mi"><div class="mi-label">订单数</div><div class="mi-val" id="mi4">—</div></div>
+      <div class="mi"><div class="mi-label">服务门店</div><div class="mi-val" id="mi5">—</div></div>
+      <div class="mi"><div class="mi-label">销售对应成本(参考)</div><div class="mi-val" id="mi6">—</div></div>
+      <div class="mi"><div class="mi-label">日均销售(有单天)</div><div class="mi-val" id="mi7">—</div></div>
+      <div class="mi"><div class="mi-label">单均金额</div><div class="mi-val" id="mi8">—</div></div>
+    </div>
+  </div>
+
+  <!-- 以下为重新设计的分析模块 -->
+  <div class="grid g-main">
+    <div class="panel">
+      <div class="p-head">
+        <div class="p-title"><span class="bar-ico"></span>近 30 天经营趋势 <span class="p-sub" id="trendRange"></span></div>
+        <div class="tabs" id="trendTabs">
+          <button type="button" class="tab active" data-m="sales">销售额</button>
+          <button type="button" class="tab" data-m="profit">毛利</button>
+          <button type="button" class="tab" data-m="orders">订单数</button>
         </div>
       </div>
-      <div id="region-bars"></div>
+      <div class="chart-wrap" id="trendBox">
+        <svg id="trendSvg" viewBox="0 0 720 250" preserveAspectRatio="none"></svg>
+        <div class="tooltip" id="trendTip"></div>
+      </div>
     </div>
-
-    <div class="card">
-      <div class="card-title">
-        <span id="rank-title">门店销售排行</span>
-        <div class="mini-tabs" id="rank-tabs">
-          <button class="mini-tab active" data-k="store_d">当日门店</button>
-          <button class="mini-tab" data-k="store_m">当月门店</button>
-          <button class="mini-tab" data-k="cat">当月品类</button>
-          <button class="mini-tab" data-k="goods">当月商品</button>
+    <div class="panel">
+      <div class="p-head">
+        <div class="p-title"><span class="bar-ico"></span>区域结构</div>
+        <div class="tabs" id="regTabs">
+          <button type="button" class="tab active" data-r="day">当日</button>
+          <button type="button" class="tab" data-r="prevday">上日</button>
+          <button type="button" class="tab" data-r="month">本月</button>
         </div>
       </div>
-      <div id="rank-body"></div>
+      <div id="regBox"></div>
     </div>
+  </div>
 
-    <div class="card" id="hist-card">
-      <div class="card-title"><span>月度收官总览</span><small>历史月份大盘留存</small></div>
-      <div id="hist-body"></div>
+  <div class="grid g-half">
+    <div class="panel">
+      <div class="p-head">
+        <div class="p-title"><span class="bar-ico"></span>门店销售排行 <span class="p-sub" id="storeRankSub"></span></div>
+      </div>
+      <div class="tbl-scroll" id="storeBox"></div>
     </div>
+    <div class="panel">
+      <div class="p-head">
+        <div class="p-title"><span class="bar-ico"></span>品类销售分布 <span class="p-sub" id="catSub"></span></div>
+      </div>
+      <div id="catBox" style="padding-top:2px"></div>
+    </div>
+  </div>
 
-    <div class="footer">
-      数据源：三台电脑共享云端明细池 · 各电脑明细按出库/改价进度合并，互不覆盖<br>
-      自动更新频率：每 5 分钟 · 无需口令直接打开 · 可添加到手机主屏幕
+  <div class="grid">
+    <div class="panel">
+      <div class="p-head">
+        <div class="p-title"><span class="bar-ico"></span>每日经营明细 <span class="p-sub" id="dailySub"></span></div>
+        <button type="button" class="link-btn" id="btnDaily">展开全部</button>
+      </div>
+      <div class="tbl-scroll" id="dailyBox"></div>
     </div>
+  </div>
+
+  <div class="grid">
+    <details class="acc" id="dayStoresAcc">
+      <summary>
+        <span class="p-title"><span class="bar-ico"></span><span id="dsSummary">最新配送日各店明细</span></span>
+        <svg class="acc-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
+      </summary>
+      <div class="acc-body" id="dsBody"></div>
+    </details>
+  </div>
+
+  <div class="footer">
+    数据由三台电脑共享池自动合并 · 云端每 5 分钟同步 · 本页每分钟自动刷新<br>
+    统计口径：按配送日归集（含跨月月末回拽保护），金额为实付口径
   </div>
 </div>
 
+<script id="seed-data" type="application/json">{}</script>
 <script>
-let DATA = null;
-let CUR_VIEW = "all";
-let REG_MODE = "day";
-let RANK_MODE = "store_d";
+(function(){
+  'use strict';
+  var state = { data: null, view: 'all', trendMetric: 'sales', regMode: 'day', dailyAll: false };
+  var $ = function(id){ return document.getElementById(id); };
 
-const VIEW_ORDER = [["all","全部大区"],["zb_wf","淄潍合计"],["zibo","淄博"],["weifang","潍坊"],["jinan","济南"],["qingdao","青岛"]];
+  function fmt(n){ return Number(n || 0).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function fmtInt(n){ return Number(n || 0).toLocaleString('zh-CN', { maximumFractionDigits: 0 }); }
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]; }); }
+  function mmdd(d){ return d ? String(d).slice(5, 10) : '—'; }
 
-function fmt(n, dec=2) {
-  const v = Number(n || 0);
-  return v.toLocaleString("zh-CN", { minimumFractionDigits: dec, maximumFractionDigits: dec });
-}
-function fmtWan(n) {
-  const v = Number(n || 0);
-  if (Math.abs(v) >= 100000) return (v / 10000).toFixed(2) + "万";
-  return fmt(v);
-}
-function shortDay(d) { return d ? String(d).slice(5) : "—"; }
-function bjTodayStr() {
-  return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
-}
-
-function renderTabs() {
-  const box = document.getElementById("view-tabs");
-  box.innerHTML = VIEW_ORDER.map(([k, label]) =>
-    `<button class="tab ${k === CUR_VIEW ? "active" : ""}" data-v="${k}">${label}</button>`).join("");
-  box.querySelectorAll(".tab").forEach(b => {
-    b.onclick = () => { CUR_VIEW = b.dataset.v; renderTabs(); render(); };
-  });
-}
-
-function render() {
-  if (!DATA || !DATA.views) return;
-  const v = DATA.views[CUR_VIEW] || DATA.views.all;
-  if (!v) return;
-  document.getElementById("content").style.display = "block";
-  document.getElementById("live-txt").textContent = "三台合并 · 实时池";
-  document.getElementById("head-sub").textContent =
-    `数据更新：${DATA.generated_at || "—"} ｜ 当前视角：${v.label} ｜ 共享明细 ${Number(DATA.pool_items||0).toLocaleString()} 条`;
-
-  let ms = v.monthly_summary || [];
-  if (!Array.isArray(ms)) ms = Object.keys(ms).map(k => Object.assign({month: k}, ms[k]));
-  ms.sort((a, b) => String(b.month).localeCompare(String(a.month)));
-  const isToday = v.latest_day === bjTodayStr();
-
-  const dk = v.day_kpi || {};
-  const mk = v.month_kpi || {};
-  const pk = v.prev_day_kpi || {};
-  const curCal = v.cal_cur_month || bjTodayStr().slice(0, 7);
-  const prevM = ms.find(m => String(m.month) < String(curCal)) || null;
-  const msCal = ms.find(m => String(m.month) === String(curCal)) || null;
-  const calMk = v.cal_month_kpi || msCal || (String(v.cur_month) === String(curCal) ? mk : {sales: 0, profit: 0, orders: 0, stores: 0, margin: 0});
-
-  document.getElementById("hero-grid").innerHTML = `
-    <div class="hero primary">
-      <div class="hero-tag"><span>最新配送日已出库（${shortDay(v.latest_day)}）</span><span class="tag-pill">${isToday ? "持续出库中" : "当日已收官"}</span></div>
-      <div class="hero-val">¥${fmt(dk.sales)}</div>
-      <div class="hero-sub">${dk.orders || 0} 单 · 毛利 ¥${fmt(dk.profit)} · 毛利率 ${fmt(dk.margin,1)}%</div>
-    </div>
-    <div class="hero">
-      <div class="hero-tag"><span>上一配送日完整收官（${shortDay(v.prev_day)}）</span><span class="tag-pill" style="background:#f1f5f3;color:#475569">完整日</span></div>
-      <div class="hero-val" style="color:#1e293b">¥${fmt(pk.sales)}</div>
-      <div class="hero-sub">${pk.orders || 0} 单 · ${pk.stores || 0} 家店 · 毛利 ¥${fmt(pk.profit)}</div>
-    </div>
-    <div class="hero month">
-      <div class="hero-tag"><span>${String(curCal).slice(5)} 月累计（本月）</span><span class="tag-pill" style="background:#e0edff;color:#1d4ed8">自然月</span></div>
-      <div class="hero-val" style="color:#1d4ed8">¥${fmt(calMk.sales)}</div>
-      <div class="hero-sub">${calMk.orders || 0} 单 · 毛利 ¥${fmt(calMk.profit)}${calMk.orders ? " · 毛利率 " + fmt(calMk.margin,1) + "%" : "（本月暂未出库）"}</div>
-    </div>
-    <div class="hero prev-month">
-      <div class="hero-tag"><span>${prevM ? String(prevM.month).slice(5) + " 月全月收官" : "上月全月收官"}</span><span class="tag-pill">总盘留存</span></div>
-      <div class="hero-val">${prevM ? "¥" + fmt(prevM.sales) : "—"}</div>
-      <div class="hero-sub">${prevM ? `${prevM.orders||0} 单 · 毛利 ¥${fmt(prevM.profit)} · 毛利率 ${fmt(prevM.margin,1)}%` : "暂无上月完整汇总"}</div>
-    </div>
-  `;
-
-  const dispM = v.display_month || v.cur_month;
-  document.getElementById("mon-kpi-title").textContent = `${String(dispM).slice(5)} 月累计核心指标（${v.label}）${String(dispM) !== String(curCal) ? "（本月暂未出库，展示最近有单月）" : ""}`;
-  const avgDay = v.daily && v.daily.length ? mk.sales / v.daily.length : 0;
-  const avgOrd = mk.orders ? mk.sales / mk.orders : 0;
-  const kpis = [
-    ["累计销售额", "¥" + fmtWan(mk.sales)],
-    ["累计毛利", "¥" + fmtWan(mk.profit)],
-    ["毛利率", fmt(mk.margin, 2) + "%"],
-    ["订单数", (mk.orders || 0) + " 单"],
-    ["服务门店", (mk.stores || 0) + " 家"],
-    ["销售对应成本(参考)", "¥" + fmtWan(mk.cost)],
-    ["日均销售(有单天)", "¥" + fmtWan(avgDay)],
-    ["单均金额", "¥" + fmt(avgOrd, 0)],
-  ];
-  document.getElementById("kpi-grid").innerHTML = kpis.map(([l, val]) =>
-    `<div class="kpi"><div class="kpi-l">${l}</div><div class="kpi-v">${val}</div></div>`).join("");
-
-  drawTrend(v.trend || []);
-  renderRegions(v);
-  renderRank(v);
-
-  document.getElementById("hist-body").innerHTML = `
-    <table>
-      <thead><tr><th>月份</th><th class="r">销售额</th><th class="r">毛利</th><th class="r">单数</th><th class="r">毛利率</th></tr></thead>
-      <tbody>${ms.map(m => `<tr>
-        <td style="font-weight:600">${m.month}</td>
-        <td class="r" style="font-weight:700;color:var(--green-dark)">¥${fmt(m.sales)}</td>
-        <td class="r">¥${fmt(m.profit)}</td>
-        <td class="r">${m.orders || 0}</td>
-        <td class="r">${fmt(m.margin, 1)}%</td>
-      </tr>`).join("")}</tbody>
-    </table>`;
-}
-
-function drawTrend(trend) {
-  const svg = document.getElementById("trend-svg");
-  const tip = document.getElementById("chart-tip");
-  const box = document.getElementById("trend-box");
-  if (!trend.length) { svg.innerHTML = ""; return; }
-  const W = 600, H = 210, L = 44, R = 14, T = 20, B = 34;
-  const vals = trend.map(x => Number(x.sales || 0));
-  const maxV = Math.max(...vals, 1000) * 1.12;
-  const X = i => L + (W - L - R) * (trend.length > 1 ? i / (trend.length - 1) : 0.5);
-  const Y = v => T + (H - T - B) * (1 - v / maxV);
-
-  let gridHtml = "";
-  for (let g = 0; g <= 3; g++) {
-    const gv = maxV * g / 3, gy = Y(gv);
-    gridHtml += `<line x1="${L}" y1="${gy}" x2="${W-R}" y2="${gy}" stroke="#eef3ef" stroke-width="1"/>`;
-    gridHtml += `<text x="${L-6}" y="${gy+4}" text-anchor="end" font-size="9.5" fill="#94a3b8">${(gv/10000).toFixed(1)}w</text>`;
+  function currentView(){
+    var d = state.data || {};
+    if(d.views && d.views[state.view]) return d.views[state.view];
+    return d;
   }
 
-  const pts = trend.map((d, i) => [X(i), Y(Number(d.sales || 0))]);
-  let dPath = `M ${pts[0][0].toFixed(1)} ${pts[0][1].toFixed(1)}`;
-  for (let i = 0; i < pts.length - 1; i++) {
-    const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6;
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
-    dPath += ` C ${c1x.toFixed(1)} ${c1y.toFixed(1)}, ${c2x.toFixed(1)} ${c2y.toFixed(1)}, ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
-  }
-  const areaPath = dPath + ` L ${pts[pts.length-1][0].toFixed(1)} ${H-B} L ${pts[0][0].toFixed(1)} ${H-B} Z`;
-
-  let dots = "", labels = "";
-  const step = Math.ceil(trend.length / 6);
-  trend.forEach((d, i) => {
-    if (i % step === 0 || i === trend.length - 1) {
-      labels += `<text x="${X(i)}" y="${H-10}" text-anchor="middle" font-size="10" fill="#64748b">${d.day || shortDay(d.date)}</text>`;
+  function renderHeader(d){
+    var txt = d && d.generated_at ? String(d.generated_at).slice(5, 16) : '刚刚';
+    $('liveText').textContent = '数据更新于 ' + txt;
+    $('livePill').classList.remove('loading');
+    var btns = document.querySelectorAll('#pills .pill');
+    for(var i = 0; i < btns.length; i++){
+      if(btns[i].getAttribute('data-view') === state.view) btns[i].classList.add('active');
+      else btns[i].classList.remove('active');
     }
-    dots += `<circle cx="${X(i)}" cy="${Y(Number(d.sales||0))}" r="${i === trend.length-1 ? 4.5 : 3}" fill="${i===trend.length-1 ? '#f59e0b' : '#1b7f4d'}" data-i="${i}" style="cursor:pointer"/>`;
-  });
-
-  svg.innerHTML = `
-    <defs><linearGradient id="gfill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#34b378" stop-opacity="0.26"/>
-      <stop offset="100%" stop-color="#34b378" stop-opacity="0.01"/>
-    </linearGradient></defs>
-    ${gridHtml}
-    <path d="${areaPath}" fill="url(#gfill)"/>
-    <path d="${dPath}" fill="none" stroke="#1b7f4d" stroke-width="2.4" stroke-linecap="round"/>
-    ${labels}${dots}
-  `;
-
-  svg.querySelectorAll("circle").forEach(c => {
-    const show = () => {
-      const i = Number(c.dataset.i);
-      const d = trend[i];
-      const rect = c.getBoundingClientRect();
-      const brect = box.getBoundingClientRect();
-      tip.innerHTML = `<b>${d.date}</b><br>销售 ¥${fmt(d.sales)}<br>毛利 ¥${fmt(d.profit)} · ${d.orders} 单`;
-      tip.style.display = "block";
-      let left = rect.left - brect.left + rect.width / 2;
-      left = Math.max(70, Math.min(box.clientWidth - 70, left));
-      tip.style.left = left + "px";
-      tip.style.top = (rect.top - brect.top - 6) + "px";
-    };
-    c.addEventListener("mouseenter", show);
-    c.addEventListener("touchstart", (e) => { show(); }, {passive: true});
-  });
-  svg.onmouseleave = () => { tip.style.display = "none"; };
-}
-
-function renderRegions(v) {
-  const list = REG_MODE === "day" ? (v.by_region_day || []) : (v.by_region_month || []);
-  const total = list.reduce((s, x) => s + Number(x.sales || 0), 0);
-  const maxS = Math.max(...list.map(x => Number(x.sales || 0)), 1);
-  if (!list.length) { document.getElementById("region-bars").innerHTML = `<div style="color:#94a3b8;font-size:13px">暂无大区数据</div>`; return; }
-  document.getElementById("region-bars").innerHTML = list.map(r => {
-    const pct = total > 0 ? (r.sales / total * 100).toFixed(1) : "0.0";
-    const w = Math.max(1.5, r.sales / maxS * 100);
-    return `<div class="bar-row">
-      <div class="bar-head">
-        <span class="bar-name">${r.region}</span>
-        <span class="bar-val">¥${fmt(r.sales)} <span>${pct}% · ${r.orders||0}单</span></span>
-      </div>
-      <div class="bar-track"><div class="bar-fill" style="width:${w.toFixed(1)}%"></div></div>
-    </div>`;
-  }).join("");
-}
-
-function renderRank(v) {
-  let rows = [], mode = RANK_MODE;
-  if (mode === "store_d") rows = (v.store_rank_day || []).map(x => ({name: x.store, sub: x.region || "", sales: x.sales, profit: x.profit, c3: x.orders, l3: "单数"}));
-  if (mode === "store_m") rows = (v.store_rank || []).map(x => ({name: x.store, sub: x.region || "", sales: x.sales, profit: x.profit, c3: x.orders, l3: "单数"}));
-  if (mode === "cat") rows = (v.cat_rank || []).map(x => ({name: x.cat || x.category, sub: fmt(x.share,1) + "%占比", sales: x.sales, profit: x.profit, c3: x.orders, l3: "单数"}));
-  if (mode === "goods") rows = (v.goods_rank || []).map(x => ({name: x.spu || x.name, sub: "", sales: x.sales, profit: x.profit, c3: fmt(x.qty, 0), l3: "数量"}));
-
-  document.getElementById("rank-title").textContent = mode.startsWith("store") ? "门店销售排行" : (mode === "cat" ? "当月品类销售排行" : "当月商品销售排行");
-  if (!rows.length) { document.getElementById("rank-body").innerHTML = `<div style="color:#94a3b8;font-size:13px;padding:8px 0">该视角暂无排行数据</div>`; return; }
-  const show = rows.slice(0, 15);
-  document.getElementById("rank-body").innerHTML = `
-    <table>
-      <thead><tr><th>名称</th><th class="r">销售额</th><th class="r">毛利</th><th class="r">${show[0].l3}</th></tr></thead>
-      <tbody>${show.map((r, i) => `<tr>
-        <td style="max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.name}">
-          <span class="rank-no ${i<3?"top":""}">${i+1}</span>${r.name}${r.sub && mode.startsWith("store") ? `<span class="region-chip">${r.sub}</span>` : ""}
-        </td>
-        <td class="r" style="font-weight:600">¥${fmt(r.sales)}</td>
-        <td class="r" style="color:#64748b">¥${fmt(r.profit,0)}</td>
-        <td class="r">${r.c3}</td>
-      </tr>`).join("")}</tbody>
-    </table>`;
-}
-
-document.getElementById("reg-tabs").querySelectorAll(".mini-tab").forEach(b => {
-  b.onclick = () => {
-    REG_MODE = b.dataset.r;
-    document.querySelectorAll("#reg-tabs .mini-tab").forEach(x => x.classList.toggle("active", x === b));
-    if (DATA) renderRegions(DATA.views[CUR_VIEW]);
-  };
-});
-document.getElementById("rank-tabs").querySelectorAll(".mini-tab").forEach(b => {
-  b.onclick = () => {
-    RANK_MODE = b.dataset.k;
-    document.querySelectorAll("#rank-tabs .mini-tab").forEach(x => x.classList.toggle("active", x === b));
-    if (DATA) renderRank(DATA.views[CUR_VIEW]);
-  };
-});
-
-async function load() {
-  try {
-    const r = await fetch("./data.json?t=" + Date.now(), { cache: "no-store" });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    DATA = await r.json();
-    document.getElementById("err-box").style.display = "none";
-    render();
-  } catch (e) {
-    const eb = document.getElementById("err-box");
-    eb.style.display = "block";
-    eb.textContent = "数据加载暂时失败（" + e.message + "），请稍后再刷新重试。";
   }
-}
-renderTabs();
-load();
-setInterval(load, 60000);
+
+  function renderHero(v){
+    var dk = v.day_kpi || {sales:0, profit:0, orders:0, stores:0, margin:0};
+    var pk = v.prev_day_kpi || {sales:0, profit:0, orders:0, stores:0, margin:0};
+    var mk = v.month_kpi || {sales:0, profit:0, cost:0, orders:0, stores:0, margin:0};
+    var pm = v.prev_month_kpi || {sales:0, profit:0, orders:0, stores:0, margin:0};
+    var cm = (v.cur_month || '2027-01').slice(5, 7);
+    var pmMon = (v.prev_month || '').slice(5, 7) || '12';
+
+    $('qcTitle1').textContent = '最新配送日已出库（' + mmdd(v.latest_day) + '）';
+    $('qcVal1').textContent = '¥' + fmt(dk.sales);
+    $('qcSub1').textContent = dk.orders + ' 单 · 毛利 ¥' + fmt(dk.profit) + ' · 毛利率 ' + Number(dk.margin || 0).toFixed(1) + '%';
+
+    $('qcTitle2').textContent = '上一配送日完整收官（' + mmdd(v.prev_day) + '）';
+    $('qcVal2').textContent = '¥' + fmt(pk.sales);
+    $('qcSub2').textContent = pk.orders + ' 单 · ' + pk.stores + ' 家店 · 毛利 ¥' + fmt(pk.profit);
+
+    $('qcTitle3').textContent = cm + ' 月累计（本月）';
+    $('qcVal3').textContent = '¥' + fmt(mk.sales);
+    $('qcSub3').textContent = mk.orders + ' 单 · 毛利 ¥' + fmt(mk.profit) + ' · 毛利率 ' + Number(mk.margin || 0).toFixed(1) + '%';
+
+    $('qcTitle4').textContent = pmMon + ' 月全月收官';
+    $('qcVal4').textContent = '¥' + fmt(pm.sales);
+    $('qcSub4').textContent = pm.orders + ' 单 · 毛利 ¥' + fmt(pm.profit) + ' · 毛利率 ' + Number(pm.margin || 0).toFixed(1) + '%';
+
+    $('mpTitle').textContent = cm + ' 月累计核心指标（' + (v.label || '全部大区') + '）';
+    var cost = mk.cost != null ? mk.cost : (Number(mk.sales || 0) - Number(mk.profit || 0));
+    $('mi1').textContent = '¥' + fmt(mk.sales);
+    $('mi2').textContent = '¥' + fmt(mk.profit);
+    $('mi3').textContent = Number(mk.margin || 0).toFixed(2) + '%';
+    $('mi4').textContent = fmtInt(mk.orders) + ' 单';
+    $('mi5').textContent = fmtInt(mk.stores) + ' 家';
+    $('mi6').textContent = '¥' + fmt(cost);
+    $('mi7').textContent = '¥' + fmt(v.day_avg || 0);
+    $('mi8').textContent = '¥' + fmtInt(v.avg_order || 0);
+  }
+
+  var trendPts = [];
+  function renderTrend(v){
+    var arr = v.trend || [];
+    var metric = state.trendMetric;
+    var svg = $('trendSvg');
+    var wrap = $('trendBox');
+    var W = Math.max(300, Math.round(wrap.clientWidth || 700));
+    var H = W < 420 ? 210 : 250;
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    svg.style.height = H + 'px';
+    var pad = { l: 46, r: 16, t: 18, b: 32 };
+    var iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
+    if(arr.length < 2){ svg.innerHTML = ''; $('trendRange').textContent = ''; return; }
+
+    if(arr.length) $('trendRange').textContent = '（' + mmdd(arr[0].date || arr[0].day) + ' ~ ' + mmdd(arr[arr.length-1].date || arr[arr.length-1].day) + '）';
+    var vals = arr.map(function(x){ return Number(x[metric] || 0); });
+    var maxV = Math.max.apply(null, vals.concat([1]));
+    maxV = maxV * 1.12;
+    var stepX = iw / (arr.length - 1);
+    function yPos(val){ return pad.t + ih - (val / maxV) * ih; }
+    function xPos(i){ return pad.l + i * stepX; }
+
+    var out = [];
+    out.push('<defs><linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#16A34A" stop-opacity="0.24"/><stop offset="100%" stop-color="#16A34A" stop-opacity="0.01"/></linearGradient></defs>');
+    for(var g = 0; g <= 3; g++){
+      var gv = maxV * (1 - g / 3) / 1.12;
+      var gy = pad.t + ih * (g / 3);
+      var lab = gv >= 10000 ? (gv / 10000).toFixed(1) + '万' : fmtInt(gv);
+      out.push('<line x1="' + pad.l + '" y1="' + gy + '" x2="' + (W - pad.r) + '" y2="' + gy + '" stroke="#E6EFE9" stroke-dasharray="3 4"/>');
+      out.push('<text x="' + (pad.l - 7) + '" y="' + (gy + 4) + '" text-anchor="end" font-size="10.5" fill="#8AA092">' + lab + '</text>');
+    }
+    var dPath = '';
+    var aPath = 'M' + xPos(0).toFixed(1) + ',' + (pad.t + ih) + ' ';
+    for(var i = 0; i < arr.length; i++){
+      var x = xPos(i).toFixed(1), y = yPos(vals[i]).toFixed(1);
+      dPath += (i === 0 ? 'M' : ' L') + x + ',' + y;
+      aPath += 'L' + x + ',' + y + ' ';
+    }
+    aPath += 'L' + xPos(arr.length - 1).toFixed(1) + ',' + (pad.t + ih) + ' Z';
+    out.push('<path d="' + aPath + '" fill="url(#areaGrad)"/>');
+    out.push('<path d="' + dPath + '" fill="none" stroke="#16A34A" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>');
+
+    var ticks = [0, Math.floor((arr.length - 1) / 2), arr.length - 1];
+    for(var t = 0; t < ticks.length; t++){
+      var idx = ticks[t];
+      var dStr = String(arr[idx].date || '').slice(5, 10) || String(arr[idx].day || '');
+      out.push('<text x="' + xPos(idx) + '" y="' + (H - 9) + '" text-anchor="middle" font-size="11" fill="#8AA092">' + esc(dStr) + '</text>');
+    }
+    out.push('<g id="hoverG" style="display:none"><line id="hoverLine" x1="0" y1="' + pad.t + '" x2="0" y2="' + (pad.t + ih) + '" stroke="#15803D" stroke-dasharray="3 3" stroke-width="1.3"/><circle id="hoverDot" cx="0" cy="0" r="4.5" fill="#15803D" stroke="#fff" stroke-width="2"/></g>');
+    svg.innerHTML = out.join('');
+
+    trendPts = arr.map(function(x, i){ return { x: xPos(i), y: yPos(Number(x[metric] || 0)), raw: x }; });
+  }
+
+  function bindTrendHover(){
+    var box = $('trendBox');
+    var tip = $('trendTip');
+    var unitMap = { sales: '销售额', profit: '毛利', orders: '订单数' };
+    box.addEventListener('mousemove', function(e){
+      if(!trendPts.length) return;
+      var rect = box.getBoundingClientRect();
+      var mx = e.clientX - rect.left;
+      var best = 0, minD = 1e9;
+      for(var i = 0; i < trendPts.length; i++){
+        var dd = Math.abs(trendPts[i].x - mx);
+        if(dd < minD){ minD = dd; best = i; }
+      }
+      var p = trendPts[best];
+      var line = $('hoverLine'), dot = $('hoverDot'), hg = $('hoverG');
+      if(hg && line && dot){
+        hg.style.display = '';
+        line.setAttribute('x1', p.x); line.setAttribute('x2', p.x);
+        dot.setAttribute('cx', p.x); dot.setAttribute('cy', p.y);
+      }
+      var r = p.raw;
+      var label = (r.date || r.day || '');
+      var valText = metricValueText(state.trendMetric, r[state.trendMetric]);
+      tip.innerHTML = '<div style="font-weight:700;margin-bottom:2px">' + esc(label) + '</div>'
+        + unitMap[state.trendMetric] + '：<b>' + valText + '</b><br>'
+        + '毛利 ¥' + fmt(r.profit) + ' · ' + (r.orders || 0) + ' 单';
+      tip.style.opacity = '1';
+      var tx = p.x + 14;
+      if(tx + 180 > rect.width) tx = p.x - 185;
+      tip.style.left = Math.max(4, tx) + 'px';
+      tip.style.top = Math.max(4, p.y - 46) + 'px';
+    });
+    box.addEventListener('mouseleave', function(){
+      tip.style.opacity = '0';
+      var hg = $('hoverG');
+      if(hg) hg.style.display = 'none';
+    });
+  }
+
+  function metricValueText(m, val){
+    if(m === 'orders') return fmtInt(val) + ' 单';
+    return '¥' + fmt(val);
+  }
+
+  var REG_COLORS = ['#16A34A', '#3B82F6', '#F59E0B', '#8B5CF6', '#14B8A6'];
+  function renderReg(v){
+    var list = [];
+    if(state.regMode === 'day') list = v.by_region_day || [];
+    else if(state.regMode === 'month') list = v.by_region_month || [];
+    else list = v.by_region_prevday || [];
+    if(!list.length){
+      var tip = state.regMode === 'day'
+        ? '今日暂未产生已出库数据，可点右上角「上日」或「本月」查看'
+        : '该时段暂未产生已出库数据';
+      $('regBox').innerHTML = '<div class="empty-tip">' + tip + '</div>';
+      return;
+    }
+    var tot = list.reduce(function(a, r){ return a + Number(r.sales || 0); }, 0) || 1;
+    var note = '';
+    if(state.regMode === 'prevday' && v.prev_day) note = '<div style="font-size:11.5px;color:#84988D;margin-bottom:8px">上一配送日（' + mmdd(v.prev_day) + '）完整收官区域构成</div>';
+    else if(list.length === 1) note = '<div style="font-size:11.5px;color:#84988D;margin-bottom:8px">当前已筛选「' + esc(v.label) + '」区域</div>';
+    var html = note + '<div class="reg-list">';
+    for(var i = 0; i < list.length; i++){
+      var r = list[i];
+      var pct = Number(r.sales || 0) / tot * 100;
+      var c = REG_COLORS[i % REG_COLORS.length];
+      html += '<div class="reg-item"><div class="reg-row1"><span class="reg-name"><i class="reg-dot" style="background:' + c + '"></i>' + esc(r.region) + '</span><span class="reg-sales">¥' + fmt(r.sales) + '</span></div>'
+        + '<div class="reg-bar-bg"><div class="reg-bar" style="width:' + Math.max(pct, 1.5).toFixed(1) + '%;background:' + c + '"></div></div>'
+        + '<div class="reg-meta"><span>占比 ' + pct.toFixed(1) + '%</span><span>' + (r.orders || 0) + ' 单 · ' + (r.stores || 0) + ' 店 · 毛利 ¥' + fmt(r.profit) + '</span></div></div>';
+    }
+    html += '</div>';
+    $('regBox').innerHTML = html;
+  }
+
+  function renderStores(v){
+    var cur = v.store_rank || [];
+    var prev = v.prev_month_store_rank || [];
+    var usePrev = cur.length === 0 && prev.length > 0;
+    var list = (usePrev ? prev : cur).slice(0, 20);
+    var sub = $('storeRankSub');
+    var pmLabel = ((v.prev_month || '').slice(5, 7) || '12') + ' 月';
+    var cmLabel = ((v.cur_month || '').slice(5, 7) || '01') + ' 月';
+    if(usePrev){
+      sub.textContent = pmLabel + ' 收官排行（本月暂未有单）';
+      sub.style.color = '#B45309';
+    }else{
+      sub.textContent = cmLabel + ' 累计 · Top 20';
+      sub.style.color = '';
+    }
+    if(!list.length){ $('storeBox').innerHTML = '<div class="empty-tip">暂无门店排行数据</div>'; return; }
+    var top = Number(list[0].sales || 1) || 1;
+    var html = '<table><thead><tr><th style="width:30px">#</th><th>门店</th><th class="num-r">单</th><th class="num-r">销售额</th><th class="num-r">毛利</th></tr></thead><tbody>';
+    for(var i = 0; i < list.length; i++){
+      var s = list[i];
+      var w = Math.max(Number(s.sales || 0) / top * 100, 2).toFixed(1);
+      var bc = i < 3 ? 'rank-badge rank-' + (i + 1) : 'rank-badge';
+      html += '<tr><td><span class="' + bc + '">' + (i + 1) + '</span></td><td style="white-space:normal;line-height:1.35;word-break:break-word">' + esc(s.store) + '</td>'
+        + '<td class="num-r">' + (s.orders || 0) + '</td><td class="num-r" style="font-weight:600">¥' + fmt(s.sales) + '<span class="m-bar"><i style="width:' + w + '%"></i></span></td>'
+        + '<td class="num-r" style="color:#15803D">¥' + fmt(s.profit) + '</td></tr>';
+    }
+    html += '</tbody></table>';
+    $('storeBox').innerHTML = html;
+  }
+
+  var CAT_COLORS = ['#16A34A', '#3B82F6', '#F59E0B', '#8B5CF6', '#14B8A6', '#EF4444', '#64748B'];
+  function renderCats(v){
+    var cur = v.cat_rank || [];
+    var prev = v.prev_month_cat_rank || [];
+    var usePrev = cur.length === 0 && prev.length > 0;
+    var raw = (usePrev ? prev : cur).slice();
+    var merged = {};
+    for(var i = 0; i < raw.length; i++){
+      var c = raw[i];
+      var name = (c.cat === '未分类' || c.cat === '新鲜菜品陆续上架') ? '其他' : c.cat;
+      merged[name] = (merged[name] || 0) + Number(c.sales || 0);
+    }
+    var arr = Object.keys(merged).map(function(k){ return { cat: k, sales: merged[k] }; });
+    arr.sort(function(a, b){
+      if(a.cat === '其他') return 1;
+      if(b.cat === '其他') return -1;
+      return b.sales - a.sales;
+    });
+    var sub = $('catSub');
+    var cmLabel = ((v.cur_month || '').slice(5, 7) || '01') + ' 月';
+    var pmLabel = ((v.prev_month || '').slice(5, 7) || '12') + ' 月';
+    if(usePrev){
+      sub.textContent = pmLabel + ' 收官品类（本月暂未有单）';
+      sub.style.color = '#B45309';
+    }else{
+      sub.textContent = cmLabel + ' 累计品类占比';
+      sub.style.color = '';
+    }
+    if(!arr.length){ $('catBox').innerHTML = '<div class="empty-tip">暂无品类数据</div>'; return; }
+    var tot = arr.reduce(function(a, x){ return a + x.sales; }, 0) || 1;
+    var maxS = arr[0].sales || 1;
+    var html = '';
+    for(var j = 0; j < arr.length; j++){
+      var it = arr[j];
+      var pct = it.sales / tot * 100;
+      var w = Math.max(it.sales / maxS * 100, 2).toFixed(1);
+      var color = j < 6 && it.cat !== '其他' ? CAT_COLORS[j] : '#94A3B8';
+      html += '<div class="cat-row"><div class="cat-head"><span class="cn">' + esc(it.cat) + '</span><span class="cv"><b>¥' + fmt(it.sales) + '</b> · ' + pct.toFixed(1) + '%</span></div>'
+        + '<div class="cat-track"><div class="cat-fill" style="width:' + w + '%;background:' + color + '"></div></div></div>';
+    }
+    $('catBox').innerHTML = html;
+  }
+
+  function renderDaily(v){
+    var cur = (v.daily || []).slice();
+    var prev = (v.prev_month_daily || []).slice();
+    var usePrev = cur.length === 0 && prev.length > 0;
+    var src = usePrev ? prev : cur;
+    var all = src.sort(function(a, b){ return String(b.date || b.day).localeCompare(String(a.date || a.day)); });
+    var cmLabel = ((v.cur_month || '').slice(5, 7) || '01') + ' 月';
+    var pmLabel = ((v.prev_month || '').slice(5, 7) || '12') + ' 月';
+    var sub = $('dailySub');
+    if(usePrev){
+      sub.textContent = '（' + pmLabel + ' 每日收官明细 ' + all.length + ' 天，本月暂未有单）';
+      sub.style.color = '#B45309';
+    }else{
+      sub.textContent = '（' + cmLabel + ' 月共有单 ' + all.length + ' 天，最新在前）';
+      sub.style.color = '';
+    }
+    var rows = state.dailyAll ? all : all.slice(0, 7);
+    $('btnDaily').textContent = state.dailyAll ? '收起' : '展开全部 (' + all.length + ')';
+    $('btnDaily').style.display = all.length > 7 ? '' : 'none';
+    if(!rows.length){ $('dailyBox').innerHTML = '<div class="empty-tip">暂无日度数据</div>'; return; }
+    var maxS = Math.max.apply(null, rows.map(function(x){ return Number(x.sales || 0); }).concat([1]));
+    var html = '<table><thead><tr><th>日期</th><th class="num-r">单数</th><th class="num-r">门店</th><th class="num-r">销售额</th><th class="num-r">毛利</th><th class="num-r">毛利率</th></tr></thead><tbody>';
+    for(var i = 0; i < rows.length; i++){
+      var d = rows[i];
+      var w = (Number(d.sales || 0) / maxS * 100).toFixed(1);
+      html += '<tr><td style="font-weight:600;white-space:nowrap">' + esc(d.date || d.day) + '</td><td class="num-r">' + (d.orders || 0) + '</td><td class="num-r">' + (d.stores || 0) + '</td>'
+        + '<td class="num-r" style="font-weight:600">¥' + fmt(d.sales) + '<span class="m-bar"><i style="width:' + w + '%"></i></span></td>'
+        + '<td class="num-r">¥' + fmt(d.profit) + '</td><td class="num-r">' + Number(d.margin || 0).toFixed(1) + '%</td></tr>';
+    }
+    html += '</tbody></table>';
+    $('dailyBox').innerHTML = html;
+  }
+
+  function renderDayStores(v){
+    var rows = v.day_stores || [];
+    $('dsSummary').textContent = '最新配送日（' + mmdd(v.latest_day) + '）各店明细 · 共 ' + rows.length + ' 家店';
+    if(!rows.length){ $('dsBody').innerHTML = '<div class="empty-tip">该配送日暂未产生已出库明细</div>'; return; }
+    var groups = {};
+    var order = ['济南', '青岛', '淄博潍坊', '淄博', '潍坊'];
+    rows.forEach(function(s){ var k = s.region || '其他'; (groups[k] = groups[k] || []).push(s); });
+    var keys = Object.keys(groups).sort(function(a, b){
+      var ia = order.indexOf(a), ib = order.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    var html = '';
+    keys.forEach(function(k){
+      var list = groups[k];
+      var sum = list.reduce(function(a, s){ return a + Number(s.sales || 0); }, 0);
+      html += '<div class="grp-title"><span>' + esc(k) + ' · ' + list.length + ' 家</span><span>合计 ¥' + fmt(sum) + '</span></div>';
+      html += '<div class="tbl-scroll" style="margin-bottom:8px"><table><thead><tr><th>门店</th><th class="num-r">单</th><th class="num-r">销售额</th><th class="num-r">毛利</th></tr></thead><tbody>';
+      list.forEach(function(s){
+        html += '<tr><td>' + esc(s.store) + '</td><td class="num-r">' + (s.orders || 0) + '</td><td class="num-r" style="font-weight:600">¥' + fmt(s.sales) + '</td><td class="num-r">¥' + fmt(s.profit) + '</td></tr>';
+      });
+      html += '</tbody></table></div>';
+    });
+    $('dsBody').innerHTML = html;
+  }
+
+  function renderAll(){
+    if(!state.data) return;
+    renderHeader(state.data);
+    var v = currentView();
+    renderHero(v);
+    renderTrend(v);
+    renderReg(v);
+    renderStores(v);
+    renderCats(v);
+    renderDaily(v);
+    renderDayStores(v);
+  }
+
+  function loadLive(manual){
+    if(manual){
+      $('livePill').classList.add('loading');
+      $('btnRefresh').classList.add('spin');
+      $('liveText').textContent = '正在同步最新数据…';
+    }
+    var url = 'data.json?t=' + Date.now();
+    fetch(url, { cache: 'no-store' }).then(function(r){
+      if(!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    }).then(function(j){
+      if(j && (j.day_kpi || j.views)){
+        state.data = j;
+        renderAll();
+      }
+    }).catch(function(){
+      $('livePill').classList.add('loading');
+      $('liveText').textContent = '缓存数据 · 联网自动更新';
+    }).finally(function(){
+      $('btnRefresh').classList.remove('spin');
+    });
+  }
+
+  var VALID_VIEWS = ['all', 'zb_wf', 'zibo', 'weifang', 'jinan', 'qingdao'];
+
+  function init(){
+    var hashV = '';
+    try { hashV = (location.hash || '').replace('#', ''); } catch(e) {}
+    if(VALID_VIEWS.indexOf(hashV) >= 0) state.view = hashV;
+    var seedEl = $('seed-data');
+    if(seedEl){
+      try{
+        var obj = JSON.parse(seedEl.textContent || 'null');
+        if(obj && (obj.day_kpi || obj.views)) { state.data = obj; renderAll(); }
+      }catch(e){}
+    }
+    $('pills').addEventListener('click', function(e){
+      var b = e.target.closest('.pill');
+      if(!b) return;
+      state.view = b.getAttribute('data-view');
+      state.dailyAll = false;
+      try { if(('#' + state.view) !== location.hash) history.replaceState(null, '', '#' + state.view); } catch(e) {}
+      renderAll();
+    });
+    $('trendTabs').addEventListener('click', function(e){
+      var b = e.target.closest('.tab');
+      if(!b) return;
+      state.trendMetric = b.getAttribute('data-m');
+      var tabs = $('trendTabs').querySelectorAll('.tab');
+      for(var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
+      b.classList.add('active');
+      renderTrend(currentView());
+    });
+    $('regTabs').addEventListener('click', function(e){
+      var b = e.target.closest('.tab');
+      if(!b) return;
+      state.regMode = b.getAttribute('data-r');
+      var tabs = $('regTabs').querySelectorAll('.tab');
+      for(var i = 0; i < tabs.length; i++) tabs[i].classList.remove('active');
+      b.classList.add('active');
+      renderReg(currentView());
+    });
+    $('btnDaily').addEventListener('click', function(){ state.dailyAll = !state.dailyAll; renderDaily(currentView()); });
+    $('btnRefresh').addEventListener('click', function(){ loadLive(true); });
+    bindTrendHover();
+    window.addEventListener('resize', function(){ renderTrend(currentView()); });
+    loadLive(false);
+    setInterval(function(){ loadLive(false); }, 60000);
+  }
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
 </script>
 </body>
 </html>

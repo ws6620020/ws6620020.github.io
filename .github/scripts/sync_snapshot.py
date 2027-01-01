@@ -7,6 +7,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import time
 import urllib.parse
 import urllib.request
@@ -18,14 +19,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 ENDPOINT = os.environ.get("WB_SUPABASE_ENDPOINT", "https://fresh-dashboard-41827.app.workbuddy.host").rstrip("/")
 PUB_KEY = os.environ.get("WB_PUBLISHABLE_KEY", "wbpk_JrJy7N9DF8dHwuBuDxXsM2_Id1hkLh7YQZz3Is6O1u72hH8e2A6Xu5s")
 _CAT_RULES = [
-    ('蔬菜', ('菜', '葱', '姜', '蒜', '椒', '茄', '瓜', '豆', '萝卜', '土豆', '芹菜', '韭菜', '菠菜', '白菜', '油菜', '甘蓝', '花菜', '西兰花', '莴笋', '茼蒿', '香菜', '蒜苗', '大葱', '洋葱', '莲藕', '山药', '芋', '笋', '菇', '菌', '西红柿', '番茄', '黄瓜', '冬瓜', '南瓜', '丝瓜', '苦瓜', '西葫芦', '秋葵', '苋菜', '空心菜', '小白菜', '娃娃菜', '包菜', '豆芽', '豆角', '四季豆', '扁豆', '毛豆')),
-    ('肉禽蛋', ('猪', '牛', '羊', '鸡', '鸭', '鹅', '肉', '排骨', '五花', '里脊', '腿肉', '鸡胸', '鸡翅', '鸡腿', '鸡爪', '猪蹄', '猪肝', '猪肚', '肥肠', '大肠', '牛腩', '肥牛', '肉馅', '肉丝', '肉片', '蛋', '鸡蛋', '鸭蛋', '鹌鹑蛋', '皮蛋', '咸蛋')),
-    ('水产', ('鱼', '虾', '蟹', '贝', '鱿', '章鱼', '带鱼', '鲅鱼', '鲈鱼', '鲫鱼', '草鱼', '黄花鱼', '龙利鱼', '巴沙鱼', '虾仁', '虾皮', '海带', '紫菜', '海参', '扇贝', '生蚝', '蛤蜊', '花甲', '海螺', '蛏子', '青口')),
-    ('米面粮油', ('米', '面', '粉', '油', '挂面', '面条', '粉丝', '粉条', '宽粉', '淀粉', '糯米', '杂粮', '糙米', '红豆', '绿豆', '黄豆', '花生', '芝麻', '花生油', '豆油', '菜籽油', '调和油', '玉米油', '香油', '麻油')),
-    ('调味干货', ('盐', '酱油', '醋', '料酒', '蚝油', '生抽', '老抽', '酱', '糖', '味精', '鸡精', '八角', '花椒', '桂皮', '香叶', '辣椒', '孜然', '胡椒', '咖喱', '火锅底料', '豆腐', '腐竹', '豆皮', '豆干', '千张', '香干', '木耳', '银耳')),
-    ('冻品速食', ('冻', '速冻', '水饺', '馄饨', '汤圆', '包子', '馒头', '花卷', '手抓饼', '丸子', '虾滑', '蟹棒', '火腿肠', '香肠', '烤肠', '腊肠', '培根', '午餐肉', '鸡柳', '鸡块', '薯条', '春卷', '油条', '糍粑', '年糕')),
-    ('水果', ('苹果', '梨', '香蕉', '橙子', '橘', '柑', '柚', '柠檬', '草莓', '蓝莓', '葡萄', '提子', '樱桃', '桃', '李子', '杏', '枣', '西瓜', '甜瓜', '哈密瓜', '香瓜', '菠萝', '凤梨', '芒果', '猕猴桃', '火龙果', '榴莲', '荔枝', '龙眼', '百香果', '石榴', '柿子', '牛油果')),
-    ('乳饮冲调', ('奶', '酸奶', '奶粉', '奶酪', '黄油', '奶油', '饮料', '可乐', '雪碧', '果汁', '酸梅汤', '凉茶', '矿泉水', '纯净水', '苏打水', '气泡水', '茶', '绿茶', '红茶', '咖啡', '豆浆', '豆奶', '椰汁', '啤酒', '白酒', '红酒', '燕麦', '麦片', '芝麻糊', '蜂蜜')),
+    ('蔬菜生鲜', ('菜', '葱', '姜', '蒜', '椒', '茄', '瓜', '豆', '萝卜', '土豆', '芹菜', '韭菜', '菠菜', '白菜', '油菜', '甘蓝', '花菜', '西兰花', '莴笋', '茼蒿', '香菜', '蒜苗', '大葱', '洋葱', '莲藕', '山药', '芋', '笋', '菇', '菌', '西红柿', '番茄', '黄瓜', '冬瓜', '南瓜', '丝瓜', '苦瓜', '西葫芦', '秋葵', '苋菜', '空心菜', '小白菜', '娃娃菜', '包菜', '豆芽', '豆角', '四季豆', '扁豆', '毛豆')),
+    ('肉蛋禽鱼', ('猪', '牛', '羊', '鸡', '鸭', '鹅', '肉', '排骨', '五花', '里脊', '腿肉', '鸡胸', '鸡翅', '鸡腿', '鸡爪', '猪蹄', '猪肝', '猪肚', '肥肠', '大肠', '牛腩', '肥牛', '肉馅', '肉丝', '肉片', '蛋', '鸡蛋', '鸭蛋', '鹌鹑蛋', '皮蛋', '咸蛋')),
+    ('海鲜水产', ('鱼', '虾', '蟹', '贝', '鱿', '章鱼', '带鱼', '鲅鱼', '鲈鱼', '鲫鱼', '草鱼', '黄花鱼', '龙利鱼', '巴沙鱼', '虾仁', '虾皮', '海带', '紫菜', '海参', '扇贝', '生蚝', '蛤蜊', '花甲', '海螺', '蛏子', '青口')),
+    ('调料米面', ('米', '面', '粉', '油', '挂面', '面条', '粉丝', '粉条', '宽粉', '淀粉', '糯米', '杂粮', '糙米', '红豆', '绿豆', '黄豆', '花生', '芝麻', '花生油', '豆油', '菜籽油', '调和油', '玉米油', '香油', '麻油')),
+    ('调料米面', ('盐', '酱油', '醋', '料酒', '蚝油', '生抽', '老抽', '酱', '糖', '味精', '鸡精', '八角', '花椒', '桂皮', '香叶', '辣椒', '孜然', '胡椒', '咖喱', '火锅底料', '豆腐', '腐竹', '豆皮', '豆干', '千张', '香干', '木耳', '银耳')),
+    ('速食', ('冻', '速冻', '水饺', '馄饨', '汤圆', '包子', '馒头', '花卷', '手抓饼', '丸子', '虾滑', '蟹棒', '火腿肠', '香肠', '烤肠', '腊肠', '培根', '午餐肉', '鸡柳', '鸡块', '薯条', '春卷', '油条', '糍粑', '年糕')),
+    ('新鲜菜品陆续上架', ('苹果', '梨', '香蕉', '橙子', '橘', '柑', '柚', '柠檬', '草莓', '蓝莓', '葡萄', '提子', '樱桃', '桃', '李子', '杏', '枣', '西瓜', '甜瓜', '哈密瓜', '香瓜', '菠萝', '凤梨', '芒果', '猕猴桃', '火龙果', '榴莲', '荔枝', '龙眼', '百香果', '石榴', '柿子', '牛油果')),
+    ('新鲜菜品陆续上架', ('奶', '酸奶', '奶粉', '奶酪', '黄油', '奶油', '饮料', '可乐', '雪碧', '果汁', '酸梅汤', '凉茶', '矿泉水', '纯净水', '苏打水', '气泡水', '茶', '绿茶', '红茶', '咖啡', '豆浆', '豆奶', '椰汁', '啤酒', '白酒', '红酒', '燕麦', '麦片', '芝麻糊', '蜂蜜')),
 ]
 
 
@@ -161,7 +162,7 @@ def kpi_of(df):
         "margin": margin,
         "orders": int(df["order_id"].nunique()),
         "stores": int(df["store"].nunique()),
-        "qty": round(float(df["quantity"].sum()), 2),
+        "qty": round(float(df["quantity"].sum()), 2), "items": int(len(df)),
     }
 
 
@@ -190,13 +191,13 @@ def build_view(f, label, pool_latest_day, vkey="all", cal_cur_month=""):
     if not cal_cur_month:
         cal_cur_month = get_cal_cur_month()
     days_sorted = sorted(f["attr_date"].dropna().unique().tolist(), reverse=True)
-    latest_day = days_sorted[0] if days_sorted else pool_latest_day
+    # 全视角统一参考日：不随单个仓当天是否已出库而回退，保证四张卡口径一致
+    latest_day = pool_latest_day
     latest_natural_month = latest_day[:7]
+    cur_month = latest_natural_month
     d_df = f[f["attr_date"] == latest_day]
-    cal_df = f[f["attr_month"] == cal_cur_month]
+    cal_df = f[f["attr_month"] == cur_month]
     cal_month_kpi = kpi_of(cal_df)
-    display_month = cal_cur_month if cal_month_kpi["sales"] > 0.004 else latest_natural_month
-    cur_month = display_month
     m_df = f[f["attr_month"] == cur_month]
 
     prev_days = [d for d in days_sorted if d < latest_day]
@@ -285,11 +286,43 @@ def build_view(f, label, pool_latest_day, vkey="all", cal_cur_month=""):
         prev_regs.append({"region": str(r), "sales": rk["sales"], "orders": rk["orders"]})
     prev_regs.sort(key=lambda x: -x["sales"])
 
+    month_stats = kpi_of(m_df)
+    day_orders_cnt = month_stats['orders']
+    active_days_cnt = len(daily)
+    day_avg_val = round(month_stats['sales'] / active_days_cnt, 2) if active_days_cnt else 0.0
+    avg_order_val = int(round(month_stats['sales'] / month_stats['orders'])) if month_stats['orders'] else 0
+    pm_first = (dt.date.fromisoformat(latest_day[:7] + '-01') - dt.timedelta(days=1)).strftime('%Y-%m')
+    prev_month_kpi_val = kpi_of(f[f['attr_month'] == pm_first])
+    for rec in load_baseline(vkey):
+        if str(rec.get('month', ''))[:7] == pm_first:
+            ps = round(float(rec.get('sales') or 0), 2)
+            pp = round(float(rec.get('profit') or 0), 2)
+            prev_month_kpi_val = {'sales': ps, 'profit': pp, 'cost': round(ps - pp, 2), 'margin': round(pp / ps * 100, 2) if ps > 0 else 0.0, 'orders': int(rec.get('orders') or 0), 'stores': int(rec.get('stores') or 0), 'items': int(rec.get('items') or 0)}
+            break
+    day_stores_list = rank_df(d_df, 'store', 1000)
+    prev_month_cur = (dt.date.fromisoformat(cur_month + '-01') - dt.timedelta(days=1)).strftime('%Y-%m')
+    prev_d_df = f[f['attr_month'] == prev_month_cur]
+    prev_daily = []
+    for pd_day, pg in prev_d_df.groupby('attr_date'):
+        pkd = kpi_of(pg)
+        prev_daily.append({'date': str(pd_day), 'day': str(pd_day)[5:], 'sales': pkd['sales'], 'profit': pkd['profit'], 'orders': pkd['orders'], 'stores': pkd['stores'], 'margin': pkd['margin']})
+    prev_daily.sort(key=lambda x: x['date'])
+    prev_store_rank = rank_df(prev_d_df, 'store', 20)
+    prev_cat_rank = []
+    for pc_name, pc_g in prev_d_df.groupby('category_first'):
+        pc_k = kpi_of(pc_g)
+        prev_cat_rank.append({'cat': str(pc_name), 'sales': pc_k['sales']})
+    prev_cat_rank.sort(key=lambda x: -x['sales'])
+    prev_region_list = []
+    for pr_reg, pr_g in p_df.groupby('region_short'):
+        pr_k = kpi_of(pr_g)
+        prev_region_list.append({'region': str(pr_reg), 'sales': pr_k['sales'], 'profit': pr_k['profit'], 'orders': pr_k['orders'], 'stores': pr_k['stores']})
+    prev_region_list.sort(key=lambda x: -x['sales'])
     return {
         "label": label,
         "latest_day": latest_day,
         "cur_month": cur_month,
-        "display_month": display_month,
+        "display_month": cur_month,
         "cal_cur_month": cal_cur_month,
         "day_kpi": kpi_of(d_df),
         "month_kpi": kpi_of(m_df),
@@ -306,6 +339,16 @@ def build_view(f, label, pool_latest_day, vkey="all", cal_cur_month=""):
         "cat_rank": cat_rank,
         "goods_rank": goods_rank,
         "monthly_summary": monthly_summary,
+        "day_stores": day_stores_list,
+        "prev_month": pm_first,
+        "prev_month_store_rank": prev_store_rank,
+        "prev_month_cat_rank": prev_cat_rank,
+        "prev_month_daily": prev_daily,
+        "by_region_prevday": prev_region_list,
+        "prev_month_kpi": prev_month_kpi_val,
+        "active_days": active_days_cnt,
+        "day_avg": day_avg_val,
+        "avg_order": avg_order_val,
     }
 
 
@@ -343,10 +386,29 @@ def main():
         "clean_items": int(len(f)),
         "latest_day": all_v["latest_day"],
         "cur_month": all_v["cur_month"],
-        "months": {m["month"]: m["sales"] for m in all_v["monthly_summary"]},
+        "month_sales": all_v["month_kpi"]["sales"],
+        "prev_month_sales": all_v["prev_month_kpi"]["sales"],
     }
     (ROOT / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    seed_ok = inject_seed(data, ROOT)
+    meta["seed_injected"] = seed_ok
     print("BUILD OK", json.dumps(meta, ensure_ascii=False))
+
+
+
+
+def inject_seed(data_obj, root_dir):
+    idx_file = root_dir / 'index.html'
+    if not idx_file.is_file():
+        return False
+    html_txt = idx_file.read_text(encoding='utf-8')
+    pat = re.compile(r'(<script id="seed-data" type="application/json">).*?(</script>)', re.S)
+    if not pat.search(html_txt):
+        return False
+    js = json.dumps(data_obj, ensure_ascii=False, separators=(',', ':')).replace('</', '<' + '\\/')
+    html_txt = pat.sub(lambda m: m.group(1) + js + m.group(2), html_txt, count=1)
+    idx_file.write_text(html_txt, encoding='utf-8')
+    return True
 
 
 if __name__ == "__main__":
