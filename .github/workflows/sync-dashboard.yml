@@ -44,14 +44,15 @@ jobs:
           WB_PUBLISHABLE_KEY: "wbpk_JrJy7N9DF8dHwuBuDxXsM2_Id1hkLh7YQZz3Is6O1u72hH8e2A6Xu5s"
         run: python3 .github/scripts/sync_snapshot.py
 
-      - name: Commit and push updated data
+      - name: Commit and push updated dashboard
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add data.json meta.json
+          git add data.json meta.json index.html
           if git diff --cached --quiet; then
             echo "No data changes."
           else
             git commit -m "chore(data): sync multi-pc merged dashboard snapshot"
+            git pull --rebase origin main || true
             git push origin HEAD:main
           fi
