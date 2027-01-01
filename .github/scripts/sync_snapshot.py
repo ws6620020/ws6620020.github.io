@@ -50,20 +50,77 @@ REGION_SHORT = {
 }
 
 
-def norm_region_series(s):
+def norm_region_series(s, store_s=None):
     s = s.fillna("").astype(str).str.strip()
     out = s.copy()
     for k, v in REGION_SHORT.items():
         out = out.where(out != k, v)
+    # 兜底：合并仓残留按门店名拆淄博/潍坊，与 fetch_data._resolve_region 一致
+    if store_s is not None:
+        st = store_s.fillna("").astype(str)
+        mix = out == "淄博潍坊"
+        out = out.where(~(mix & st.str.contains("潍坊")), "潍坊")
+        out = out.where(~((out == "淄博潍坊") & st.str.contains("淄博")), "淄博")
     out = out.where(out != "", "其他")
     return out
+
+
+BUILTIN_OVERRIDES = {
+    "2116674348607246338": "2026-11-01",
+    "2116563666033348609": "2026-11-01",
+    "2120400825957916673": "2026-11-12",
+    "2126845164405858306": "2026-11-29",
+}
+
+
+def load_overrides():
+    ov = dict(BUILTIN_OVERRIDES)
+    try:
+        fp = ROOT / "delivery_overrides.json"
+        if fp.is_file():
+            arr = json.loads(fp.read_text(encoding="utf-8"))
+            for r in arr or []:
+                if r.get("order_id") and r.get("delivery_date"):
+                    ov[str(r["order_id"])] = str(r["delivery_date"])[:10]
+    except Exception:
+        pass
+    return ov
+
+
+def load_category_maps():
+    by_sid, by_spu = {}, {}
+    try:
+        fp = ROOT / "category_map.json"
+        if fp.is_file():
+            obj = json.loads(fp.read_text(encoding="utf-8"))
+            by_sid = {str(k): str(v) for k, v in (obj.get("by_sid") or {}).items() if v}
+            by_spu = {str(k): str(v) for k, v in (obj.get("by_spu") or {}).items() if v}
+    except Exception:
+        pass
+    return by_sid, by_spu
+
+
+def rule_delivery_dates(frame):
+    """严格等价 common.delivery_date_of(create_time, region) + delivery_override：
+    凌晨 <=2 点下单算当天送，否则次日送；纯淄博仓双数日顺延到下一单数日（潍坊已恢复次日达）；
+    再叠加本地手工指定配送日 override。消除不同电脑代码版本导致的 delivery_date 漂移。"""
+    orig_dd = frame["delivery_date"].dt.strftime("%Y-%m-%d")
+    ct = pd.to_datetime(frame["create_time"], errors="coerce")
+    base_day = ct.dt.normalize() + pd.to_timedelta((ct.dt.hour > 2).astype(int), unit="D")
+    is_zibo = frame["region_short"].eq("淄博")
+    calc = base_day + pd.to_timedelta((is_zibo & (base_day.dt.day % 2 == 0)).astype(int), unit="D")
+    calc_s = calc.dt.strftime("%Y-%m-%d").fillna(orig_dd).fillna(frame["order_date_raw"].dt.strftime("%Y-%m-%d"))
+    ov = load_overrides()
+    oid_str = frame["order_id"].astype(str)
+    mapped = oid_str.map(ov)
+    return calc_s.where(mapped.isna(), mapped)
 
 
 _DIRECT_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
 def fetch_pool():
-    since = (dt.date.today() - dt.timedelta(days=110)).isoformat()
+    since = ((dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=8)).date() - dt.timedelta(days=110)).isoformat()
     rows = []
     offset = 0
     page = 1000
@@ -120,7 +177,23 @@ def prepare_frame(rows):
 
     frame["spu_name"] = frame["spu_name"].fillna("").astype(str).str.strip()
     frame["_sid"] = frame["spu_id"].fillna("").astype(str).str.strip()
-    frame["category_first"] = frame["spu_name"].map(guess_cat).fillna("未分类").astype(str)
+    if "create_time" not in frame.columns:
+        frame["create_time"] = ""
+    frame["create_time"] = frame["create_time"].fillna("").astype(str)
+    by_sid, by_spu = load_category_maps()
+    real_cat_sid = frame["_sid"].map(by_sid) if by_sid else pd.Series(None, index=frame.index, dtype=object)
+    real_cat_spu = frame["spu_name"].map(by_spu) if by_spu else pd.Series(None, index=frame.index, dtype=object)
+    frame["category_first"] = real_cat_sid.fillna(real_cat_spu).fillna(frame["spu_name"].map(guess_cat)).fillna("未分类").astype(str)
+    frame["region_short"] = norm_region_series(frame["region"], frame["store"])
+    # 多机合并去重：同一 item_id（或 order_id+spu_name 无 item_id 时）可能来自多台电脑，取最新一条防重复累加
+    if "item_id" in frame.columns:
+        frame["_dedup_key"] = frame["item_id"].fillna("").astype(str).str.strip()
+    else:
+        frame["_dedup_key"] = ""
+    # 空 item_id 不合并（保留每条明细），仅用行号保证唯一
+    frame["_dedup_key"] = frame["_dedup_key"].where(frame["_dedup_key"] != "", "__row__" + frame.index.astype(str))
+    frame["_push_ts"] = pd.to_datetime(frame.get("_pushed_at"), errors="coerce")
+    frame = frame.sort_values("_push_ts").drop_duplicates("_dedup_key", keep="last").drop(columns=["_dedup_key", "_push_ts"]).copy()
 
     per_order = frame.assign(
         _priced=frame["change_amt"].fillna(0).abs() > 0.004,
@@ -138,15 +211,15 @@ def prepare_frame(rows):
     keep = (~cancelled | per_order["_priced"]) & ~(waiting & untouched) & ~undelivered
     frame = frame[frame["order_id"].isin(keep.index[keep])].copy()
 
-    frame["order_date"] = pd.to_datetime(frame["delivery_date"], errors="coerce").fillna(frame["order_date_raw"])
+    frame["delivery_date"] = pd.to_datetime(rule_delivery_dates(frame), errors="coerce")
+    frame["order_date"] = frame["delivery_date"].fillna(frame["order_date_raw"])
     placed = pd.to_datetime(frame["order_date_raw"]).dt.normalize()
-    delivered = pd.to_datetime(frame["order_date"]).dt.normalize()
+    delivered = pd.to_datetime(frame["delivery_date"]).dt.normalize()
     month_end = placed + pd.offsets.MonthEnd(0)
     cross_back = (placed == month_end) & (delivered.dt.to_period("M") != placed.dt.to_period("M"))
     attr = delivered.where(~cross_back, placed)
     frame["attr_date"] = attr.dt.strftime("%Y-%m-%d")
     frame["attr_month"] = attr.dt.strftime("%Y-%m")
-    frame["region_short"] = norm_region_series(frame["region"])
     return frame
 
 
@@ -187,21 +260,27 @@ def load_baseline(vkey):
     return []
 
 
-def build_view(f, label, pool_latest_day, vkey="all", cal_cur_month=""):
+def build_view(f, label, pool_latest_day, vkey="all", cal_cur_month="", pool_prev_day="", today_iso=""):
     if not cal_cur_month:
         cal_cur_month = get_cal_cur_month()
+    if not today_iso:
+        today_iso = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=8)).strftime("%Y-%m-%d")
     days_sorted = sorted(f["attr_date"].dropna().unique().tolist(), reverse=True)
     # 全视角统一参考日：不随单个仓当天是否已出库而回退，保证四张卡口径一致
     latest_day = pool_latest_day
-    latest_natural_month = latest_day[:7]
-    cur_month = latest_natural_month
-    d_df = f[f["attr_date"] == latest_day]
-    cal_df = f[f["attr_month"] == cur_month]
+    # 本月 = 北京时间当前自然月 1 号 ~ 今天（与雯助手「本月至今」一致，不含明日预送单）
+    cur_month = cal_cur_month
+    month_start = cur_month + "-01"
+    m_df = f[(f["attr_date"] >= month_start) & (f["attr_date"] <= today_iso)]
+    cal_df = m_df
     cal_month_kpi = kpi_of(cal_df)
-    m_df = f[f["attr_month"] == cur_month]
+    d_df = f[f["attr_date"] == latest_day]
 
-    prev_days = [d for d in days_sorted if d < latest_day]
-    prev_day = prev_days[0] if prev_days else latest_day
+    if pool_prev_day:
+        prev_day = pool_prev_day
+    else:
+        prev_days = [d for d in days_sorted if d < latest_day]
+        prev_day = prev_days[0] if prev_days else latest_day
     p_df = f[f["attr_date"] == prev_day]
 
     by_region_day, by_region_month = [], []
@@ -234,7 +313,7 @@ def build_view(f, label, pool_latest_day, vkey="all", cal_cur_month=""):
             return out
         for val, g in df.groupby(key_col):
             k = kpi_of(g)
-            item = {key_col: str(val), "sales": k["sales"], "profit": k["profit"], "orders": k["orders"]}
+            item = {key_col: str(val), "sales": k["sales"], "profit": k["profit"], "orders": k["orders"], "margin": k["margin"]}
             if key_col == "store" and extra_region:
                 item["region"] = str(g["region_short"].iloc[0])
             if key_col == "spu_name":
@@ -300,6 +379,7 @@ def build_view(f, label, pool_latest_day, vkey="all", cal_cur_month=""):
             prev_month_kpi_val = {'sales': ps, 'profit': pp, 'cost': round(ps - pp, 2), 'margin': round(pp / ps * 100, 2) if ps > 0 else 0.0, 'orders': int(rec.get('orders') or 0), 'stores': int(rec.get('stores') or 0), 'items': int(rec.get('items') or 0)}
             break
     day_stores_list = rank_df(d_df, 'store', 1000)
+    prev_day_stores_list = rank_df(p_df, 'store', 1000)
     prev_month_cur = (dt.date.fromisoformat(cur_month + '-01') - dt.timedelta(days=1)).strftime('%Y-%m')
     prev_d_df = f[f['attr_month'] == prev_month_cur]
     prev_daily = []
@@ -340,6 +420,7 @@ def build_view(f, label, pool_latest_day, vkey="all", cal_cur_month=""):
         "goods_rank": goods_rank,
         "monthly_summary": monthly_summary,
         "day_stores": day_stores_list,
+        "prev_day_stores": prev_day_stores_list,
         "prev_month": pm_first,
         "prev_month_store_rank": prev_store_rank,
         "prev_month_cat_rank": prev_cat_rank,
@@ -360,11 +441,28 @@ def main():
     t0 = time.time()
     rows = fetch_pool()
     f = prepare_frame(rows)
-    pool_latest_day = str(f["attr_date"].max()) if len(f) else dt.date.today().isoformat()
+    bj_today = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=8)).strftime("%Y-%m-%d")
+    valid_days = sorted(set(str(d) for d in f["attr_date"].dropna().unique().tolist() if str(d) <= bj_today), reverse=True)
+    pool_latest_day = valid_days[0] if valid_days else bj_today
+    prev_pool_days = [d for d in valid_days if d < pool_latest_day]
+    pool_prev_day = prev_pool_days[0] if prev_pool_days else pool_latest_day
 
     views = {}
     for vk, vlabel, pred in VIEWS:
-        views[vk] = build_view(pred(f), vlabel, pool_latest_day, vk, get_cal_cur_month())
+        fv = pred(f)
+        views[vk] = build_view(fv, vlabel, pool_latest_day, vk, get_cal_cur_month(), pool_prev_day=pool_prev_day, today_iso=bj_today)
+        vdays = [str(d) for d in fv["attr_date"].dropna().unique().tolist() if str(d) < pool_latest_day and str(d) <= bj_today]
+        last_active = max(vdays) if vdays else ""
+        views[vk]["view_last_active_day"] = last_active
+        if last_active and last_active != pool_prev_day:
+            views[vk]["last_active_stores"] = views[vk].get("prev_day_stores", [])  # placeholder replaced below
+            sub_la = fv[fv["attr_date"] == last_active]
+            la_rows = []
+            for st_name, sg in sub_la.groupby("store"):
+                sk = kpi_of(sg)
+                la_rows.append({"store": str(st_name), "sales": sk["sales"], "profit": sk["profit"], "orders": sk["orders"], "margin": sk["margin"], "region": str(sg["region_short"].iloc[0])})
+            la_rows.sort(key=lambda x: -x["sales"])
+            views[vk]["last_active_stores"] = la_rows
 
     all_v = views["all"]
     now_bj = (dt.datetime.utcnow() + dt.timedelta(hours=8)).strftime("%Y-%m-%d %H:%M:%S")
