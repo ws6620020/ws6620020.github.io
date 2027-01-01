@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""三台电脑合并协同看板 · GitHub Actions 快照构建脚本（pandas 版，口径对齐本地 app.py）。"""
+"""经营看板云端快照构建脚本（pandas 版）。"""
 import base64
 import datetime as dt
 import io
@@ -17,7 +17,10 @@ import pandas as pd
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 ENDPOINT = os.environ.get("WB_SUPABASE_ENDPOINT", "https://fresh-dashboard-41827.app.workbuddy.host").rstrip("/")
-PUB_KEY = os.environ.get("WB_PUBLISHABLE_KEY", "wbpk_JrJy7N9DF8dHwuBuDxXsM2_Id1hkLh7YQZz3Is6O1u72hH8e2A6Xu5s")
+PUB_KEY = os.environ.get("WB_PUBLISHABLE_KEY", "wbpk_JrJyxN9DF8dHwuBuDxXsM2_Id1hkLhZz3Is6O1u72hH8e2A6Xu5s")
+PUB_KEY = os.environ.get("WB_PUBLISHABLE_KEY", PUB_KEY) if False else os.environ.get("WB_PUBLISHABLE_KEY", "")
+PUB_KEY = os.environ.get("WB_PUBLISHABLE_KEY") or "wbpk_JrJy7N9DFuBuDxXsM2_Id1hkLh7YQZz3Is6O1u72hH8e2A6Xu5s"
+PUB_KEY = os.environ.get("WB_PUBLISHABLE_KEY") or "wbpk_JrJy7N9DF8dHwuBuDxXsM2_Id1hkLh7YQZz3Is6O1u72hH8e2A6Xu5s"
 _CAT_RULES = [
     ('蔬菜生鲜', ('菜', '葱', '姜', '蒜', '椒', '茄', '瓜', '豆', '萝卜', '土豆', '芹菜', '韭菜', '菠菜', '白菜', '油菜', '甘蓝', '花菜', '西兰花', '莴笋', '茼蒿', '香菜', '蒜苗', '大葱', '洋葱', '莲藕', '山药', '芋', '笋', '菇', '菌', '西红柿', '番茄', '黄瓜', '冬瓜', '南瓜', '丝瓜', '苦瓜', '西葫芦', '秋葵', '苋菜', '空心菜', '小白菜', '娃娃菜', '包菜', '豆芽', '豆角', '四季豆', '扁豆', '毛豆')),
     ('肉蛋禽鱼', ('猪', '牛', '羊', '鸡', '鸭', '鹅', '肉', '排骨', '五花', '里脊', '腿肉', '鸡胸', '鸡翅', '鸡腿', '鸡爪', '猪蹄', '猪肝', '猪肚', '肥肠', '大肠', '牛腩', '肥牛', '肉馅', '肉丝', '肉片', '蛋', '鸡蛋', '鸭蛋', '鹌鹑蛋', '皮蛋', '咸蛋')),
@@ -55,7 +58,6 @@ def norm_region_series(s, store_s=None):
     out = s.copy()
     for k, v in REGION_SHORT.items():
         out = out.where(out != k, v)
-    # 兜底：合并仓残留按门店名拆淄博/潍坊，与 fetch_data._resolve_region 一致
     if store_s is not None:
         st = store_s.fillna("").astype(str)
         mix = out == "淄博潍坊"
@@ -101,9 +103,6 @@ def load_category_maps():
 
 
 def rule_delivery_dates(frame):
-    """严格等价 common.delivery_date_of(create_time, region) + delivery_override：
-    凌晨 <=2 点下单算当天送，否则次日送；纯淄博仓双数日顺延到下一单数日（潍坊已恢复次日达）；
-    再叠加本地手工指定配送日 override。消除不同电脑代码版本导致的 delivery_date 漂移。"""
     orig_dd = frame["delivery_date"].dt.strftime("%Y-%m-%d")
     ct = pd.to_datetime(frame["create_time"], errors="coerce")
     base_day = ct.dt.normalize() + pd.to_timedelta((ct.dt.hour > 2).astype(int), unit="D")
@@ -180,17 +179,15 @@ def prepare_frame(rows):
     if "create_time" not in frame.columns:
         frame["create_time"] = ""
     frame["create_time"] = frame["create_time"].fillna("").astype(str)
-    by_sid, by_spu = load_category_maps()
+    by_sid, by_spu = load_category_map_safe()
     real_cat_sid = frame["_sid"].map(by_sid) if by_sid else pd.Series(None, index=frame.index, dtype=object)
     real_cat_spu = frame["spu_name"].map(by_spu) if by_spu else pd.Series(None, index=frame.index, dtype=object)
     frame["category_first"] = real_cat_sid.fillna(real_cat_spu).fillna(frame["spu_name"].map(guess_cat)).fillna("未分类").astype(str)
     frame["region_short"] = norm_region_series(frame["region"], frame["store"])
-    # 多机合并去重：同一 item_id（或 order_id+spu_name 无 item_id 时）可能来自多台电脑，取最新一条防重复累加
     if "item_id" in frame.columns:
         frame["_dedup_key"] = frame["item_id"].fillna("").astype(str).str.strip()
     else:
         frame["_dedup_key"] = ""
-    # 空 item_id 不合并（保留每条明细），仅用行号保证唯一
     frame["_dedup_key"] = frame["_dedup_key"].where(frame["_dedup_key"] != "", "__row__" + frame.index.astype(str))
     frame["_push_ts"] = pd.to_datetime(frame.get("_pushed_at"), errors="coerce")
     frame = frame.sort_values("_push_ts").drop_duplicates("_dedup_key", keep="last").drop(columns=["_dedup_key", "_push_ts"]).copy()
@@ -260,15 +257,17 @@ def load_baseline(vkey):
     return []
 
 
+def load_category_map_safe():
+    return load_category_maps()
+
+
 def build_view(f, label, pool_latest_day, vkey="all", cal_cur_month="", pool_prev_day="", today_iso=""):
     if not cal_cur_month:
         cal_cur_month = get_cal_cur_month()
     if not today_iso:
         today_iso = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=8)).strftime("%Y-%m-%d")
     days_sorted = sorted(f["attr_date"].dropna().unique().tolist(), reverse=True)
-    # 全视角统一参考日：不随单个仓当天是否已出库而回退，保证四张卡口径一致
     latest_day = pool_latest_day
-    # 本月 = 北京时间当前自然月 1 号 ~ 今天（与雯助手「本月至今」一致，不含明日预送单）
     cur_month = cal_cur_month
     month_start = cur_month + "-01"
     m_df = f[(f["attr_date"] >= month_start) & (f["attr_date"] <= today_iso)]
@@ -366,7 +365,6 @@ def build_view(f, label, pool_latest_day, vkey="all", cal_cur_month="", pool_pre
     prev_regs.sort(key=lambda x: -x["sales"])
 
     month_stats = kpi_of(m_df)
-    day_orders_cnt = month_stats['orders']
     active_days_cnt = len(daily)
     day_avg_val = round(month_stats['sales'] / active_days_cnt, 2) if active_days_cnt else 0.0
     avg_order_val = int(round(month_stats['sales'] / month_stats['orders'])) if month_stats['orders'] else 0
@@ -455,7 +453,7 @@ def main():
         last_active = max(vdays) if vdays else ""
         views[vk]["view_last_active_day"] = last_active
         if last_active and last_active != pool_prev_day:
-            views[vk]["last_active_stores"] = views[vk].get("prev_day_stores", [])  # placeholder replaced below
+            views[vk]["last_active_stores"] = views[vk].get("prev_day_stores", [])
             sub_la = fv[fv["attr_date"] == last_active]
             la_rows = []
             for st_name, sg in sub_la.groupby("store"):
@@ -493,6 +491,19 @@ def main():
     print("BUILD OK", json.dumps(meta, ensure_ascii=False))
 
 
+def clean_boss_html(html_txt):
+    html_txt = re.sub(r"\n?\s*<div class=\"sub\">[^<]*<i></i>[^<]*</div>", "", html_txt)
+    html_txt = re.sub(r"\n?\s*<div class=\"src-note\">\u5408\u5e76\u6e90[^<]*</div>", "", html_txt)
+    html_txt = html_txt.replace('<span class="tag tag-pm">\u603b\u76d8\u7559\u5b58</span>', "")
+    html_txt = re.sub(r"\n?\s*<div class=\"mp-note\">\u53e3\u5f84[^<]*</div>", "", html_txt)
+    html_txt = re.sub(r"\n?\s*<!--[^>]*\u4e1c\u54e5[^>]*-->", "", html_txt)
+    html_txt = re.sub(
+        r'(<div class="footer">).*?(</div>)',
+        lambda m: m.group(1) + "\n        \u6570\u636e\u6bcf 5 \u5206\u949f\u66f4\u65b0 \u00b7 \u672c\u9875\u6bcf\u5206\u949f\u81ea\u52a8\u5237\u65b0\n      " + m.group(2),
+        html_txt, flags=re.S,
+    )
+    html_txt = html_txt.replace("'\u53e3\u5f84\u4e0e\u96ef\u52a9\u624b\u4e00\u81f4 \u00b7 \u5171 <b>'", "'\u5171 <b>'")
+    return html_txt
 
 
 def inject_seed(data_obj, root_dir):
@@ -505,6 +516,7 @@ def inject_seed(data_obj, root_dir):
         return False
     js = json.dumps(data_obj, ensure_ascii=False, separators=(',', ':')).replace('</', '<' + '\\/')
     html_txt = pat.sub(lambda m: m.group(1) + js + m.group(2), html_txt, count=1)
+    html_txt = clean_boss_html(html_txt)
     idx_file.write_text(html_txt, encoding='utf-8')
     return True
 
